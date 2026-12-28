@@ -32,7 +32,7 @@ function newGame(np=4,modo='rapida',ini='xuntos',mapa='mundo',era){useMap(mapa);
 const clone=s=>({...s,own:[...s.own],n:[...s.n],dig:[...s.dig],gen:[...s.gen],caps:[...s.caps],out:[...s.out],done:[...s.done],sp:[...(s.sp||Array(s.np).fill(0))],life:[...s.life]});
 const NTs=(s,p)=>{const r=[];for(let t=0;t<NT;t++)if(s.own[t]===p)r.push(t);return r};
 // en el mapa grande basta la mitad: si no, la partida no se acaba nunca
-const goalOf=(modo,np)=>modo==='total'?Math.ceil(NT*(NT>36?1/2:YIELD)):Math.round(GOALS.rapida[np]*NT/27);
+const goalOf=(modo,np)=>modo==='total'?Math.ceil(NT*(MID==='mundo42'?.57:NT>36?1/2:YIELD)):Math.round(GOALS.rapida[np]*NT/27);
 const reinf=(s,p)=>{const c=NTs(s,p).length;return s.modo==='total'?Math.max(2,Math.round(c/2)+(s.day>8?1:0)):c>=11?1:c>=8?2:3};
 const amount=(n,all)=>all?n-1:Math.floor(n/2);
 const landing=n=>Math.floor((n-1)/2); // en avión embarcan todas menos una y llega la mitad

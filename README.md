@@ -9,7 +9,7 @@ Se juega en **https://achanta.vercel.app** (Vercel publica solo lo que hay en `m
 - **Conquista total:** gana el último imperio en pie, o quien acabe un día con 2 de cada 3 territorios (los demás achantan). Cada bando tiene 3 vidas y pierde una si capturan a su general, como mucho una cada dos días; el general vuelve con 5 tropas. Sin vidas, todo lo suyo pasa a quien lo capturó y sigue como pirata.
 - **Cuentas:** tropas +2 si está el general y +4 si hay defensa. El mayor gana y pierde lo que sumaba el segundo; los extras paran golpes, pero no son tropas. Caben 15 tropas por territorio.
 - **Épocas:** antigua (solo vecinos), moderna (un avión al día: llega la mitad) y futura (un rayo al día: quema la mitad, 5 como mucho).
-- **Mapas:** mundo, Galicia, Roma, Odisea, Marte e Infierno (27-29 territorios) y Oz (42; ahí basta la mitad para ganar). Por mar se pasa solo por las rutas de puntos.
+- **Mapas:** mundo, Galicia, Roma, Odisea, Marte e Infierno (27-29 territorios) , Oz y Mundo 42 (42 territorios; para ganar hacen falta 21 y 24). Cada mapa tiene su propia gente; las épocas solo se eligen en los mapamundis. Por mar se pasa solo por las rutas de puntos.
 - **Partida rápida:** gana quien acabe un día en la meta de territorios o cumpla su carta; 10 días como mucho.
 - Se puede empezar **juntos** (3 territorios y aldeas neutrales) o **repartidos** (se sortea todo el mapa).
 

@@ -2,7 +2,7 @@
 import base64, json, pathlib
 R = pathlib.Path(__file__).parent
 S = R / 'src'
-ORDE = ['mundo', 'galicia', 'mare', 'odisea', 'oz', 'marte', 'inferno']
+ORDE = ['mundo', 'mundo42', 'galicia', 'mare', 'odisea', 'oz', 'marte', 'inferno']
 mapas = {k: json.loads((S / 'mapas' / f'{k}.json').read_text()) for k in ORDE}
 motor = (S / 'motor.js').read_text()
 fonte = base64.b64encode((S / 'jersey-10.woff2').read_bytes()).decode()
