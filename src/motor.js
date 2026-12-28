@@ -18,8 +18,8 @@ let OBJN=6;
 const objHas=(s,p)=>OBJ[s.obj[p]].filter(t=>s.own[t]===p).length;
 function deal(s){let best=null,bs=99; // reparto justo: cada quien empieza con 1 de sus 6, o lo más cerca posible
   for(let q=0;q<600&&bs;q++){s.obj=Object.keys(OBJ).sort(()=>Math.random()-.5).slice(0,s.np);const d=s.obj.reduce((a,_,p)=>a+Math.abs(objHas(s,p)-1)**2,0);if(d<bs){bs=d;best=s.obj}}s.obj=best}
-function newGame(np=4,modo='rapida',ini='xuntos',mapa='mundo',era){useMap(mapa);if(!ERAS.includes(era))era=MP.era;
-  const s={np,modo,map:MID,era,pob:[0,1,2,3,4,5].sort(()=>Math.random()-.5).slice(0,np),sp:Array(np).fill(0),goal:modo==='total'?99:goalOf(modo,np),days:MAXD[modo],out:Array(np).fill(0),done:Array(np).fill(0),life:Array(np).fill(LIVES),day:1,own:Array(NT).fill(-1),n:T.map(()=>1+rnd(2)),dig:Array(NT).fill(0),gen:[],caps:Array(np).fill(0)};
+function newGame(np=4,modo='rapida',ini='xuntos',mapa='mundo',era,dados){useMap(mapa);if(!ERAS.includes(era))era=MP.era;
+  const s={np,modo,map:MID,era,dice:dados?seed():0,pob:[0,1,2,3,4,5].sort(()=>Math.random()-.5).slice(0,np),sp:Array(np).fill(0),goal:modo==='total'?99:goalOf(modo,np),days:MAXD[modo],out:Array(np).fill(0),done:Array(np).fill(0),life:Array(np).fill(LIVES),day:1,own:Array(NT).fill(-1),n:T.map(()=>1+rnd(2)),dig:Array(NT).fill(0),gen:[],caps:Array(np).fill(0)};
   const st=[...STARTS].sort(()=>Math.random()-.5),used=[];
   for(const t of st){if(used.length==np)break;if(used.every(u=>!ADJ[u].includes(t)))used.push(t)}
   for(const t of st)if(used.length<np&&!used.includes(t))used.push(t);
@@ -38,6 +38,13 @@ const amount=(n,all)=>all?n-1:Math.floor(n/2);
 const landing=n=>Math.floor((n-1)/2); // en avión embarcan todas menos una y llega la mitad
 const burn=n=>Math.min(RAY,Math.floor(n/2)); // el rayo quema la mitad, 5 como mucho
 
+/* Dados (opcionales): cuando chocan dos imperios, cada uno suma un dado. s.dice es la semilla (0 = sin suerte):
+   avanza con cada tirada, así la web y el servidor sacan los mismos. Para hacer cálculos se pone a 0. */
+const roll=s=>{s.dice=Math.imul(s.dice^s.dice>>>15,0x2c1b3c6d)+0x6d2b79f5>>>0||1;let x=s.dice;x=Math.imul(x^x>>>16,0x45d9f3b);x=(x^x>>>15)>>>0;return 1+x%6};
+const seed=()=>1+rnd(4e9);
+const throwDice=(s,g)=>{const e=g.filter(x=>x.p>=0);if(!s.dice||e.length<2)return;for(let q=0;q<50;q++){e.forEach(x=>x.d=roll(s));const v=g.map(x=>x.s+(x.d||0)).sort((a,b)=>b-a);if(v[0]!==v[1])break}e.forEach(x=>x.s+=x.d)};
+// probabilidad de ganar con A contra D, tirando los dos (los empates se repiten)
+const odds=(A,D)=>{let w=0,l=0;for(let a=1;a<7;a++)for(let d=1;d<7;d++)A+a>D+d?w++:A+a<D+d&&l++;return w/(w+l||1)};
 const safe=(s,p)=>s.hurt?.[p]===s.day-1;
 /* Un momento del día: todas las órdenes a la vez. Modifica s y devuelve lo que pasó, para animarlo. */
 function resolve(s,orders){
@@ -60,7 +67,7 @@ function resolve(s,orders){
   const capt=(loser,winner)=>{if(winner>=0){s.caps[winner]++}s.gen[loser]=-2;const c={loser,winner};if(s.modo==='total'&&!safe(s,loser)&&(s.hurt=Object.assign([],s.hurt,{[loser]:s.day}),--s.life[loser])<=0)ev.fall.push(c);return c};
   // cruces en la frontera
   for(const m of ev.mv)for(const q of ev.mv)if(m.p<q.p&&m.a===q.b&&m.b===q.a&&!m.fly&&!q.fly){
-    const A=m.n+(m.gen?GEN:0),B=q.n+(q.gen?GEN:0);m.x=q;q.x=m;m.xl=q.xl=true;
+    const g=[{p:m.p,s:m.n+(m.gen?GEN:0)},{p:q.p,s:q.n+(q.gen?GEN:0)}];throwDice(s,g);const A=g[0].s,B=g[1].s;m.d=g[0].d;q.d=g[1].d;m.x=q;q.x=m;m.xl=q.xl=true;
     m.n=A>B?Math.min(m.n,Math.max(1,A-B)):0;q.n=B>A?Math.min(q.n,Math.max(1,B-A)):0;
     m.cap=[];if(!m.n&&m.gen)m.cap.push(capt(m.p,A==B?-1:q.p));if(!q.n&&q.gen)m.cap.push(capt(q.p,A==B?-1:m.p));m.n1=m.n;q.n1=q.n}
   // llegadas
@@ -69,7 +76,7 @@ function resolve(s,orders){
     const dp=s.own[t],g=[];let df=null;
     if(s.n[t]>0||s.dig[t]){df={p:dp,n:s.n[t],gen:dp>=0&&s.gen[dp]===t,def:true,dig:s.dig[t]};g.push(df)}
     for(const m of arr){if(m.p===dp){if(!df){df={p:dp,n:0,gen:false,def:true,dig:0};g.push(df)}df.n+=m.n;df.gen=df.gen||m.gen;m.join=true}else g.push({p:m.p,n:m.n,gen:m.gen,dig:0})}
-    g.forEach(x=>{x.n0=x.n;x.s=x.n+(x.gen?GEN:0)+(x.dig?DIG:0)});
+    g.forEach(x=>{x.n0=x.n;x.s=x.n+(x.gen?GEN:0)+(x.dig?DIG:0)});throwDice(s,g);
     let l=[...g].sort((a,b)=>b.s-a.s),tie=false;
     while(l.length>1&&l[0].s===l[1].s){const v=l[0].s;tie=true;l=l.filter(x=>x.s!==v)}
     const w=l[0];let left=0;
@@ -115,6 +122,6 @@ function value(s,p,late){let v=0;const GOAL=s.goal,tot=s.modo==='total';let al=0
 function options(s,p){const o=[];for(const t of NTs(s,p)){o.push({k:'re',t},{k:'dig',t});if(s.n[t]>1)for(const u of ADJ[t]){o.push({k:'mv',t,to:u,all:true});if(s.n[t]>2)o.push({k:'mv',t,to:u,all:false})}
   const l=s.era==='moderna'&&!s.sp[p]?landing(s.n[t]):0;if(l>1)for(let u=0;u<NT;u++)if(s.own[u]!==p&&!ADJ[t].includes(u)&&l>s.n[u]+(s.own[u]>=0&&s.gen[s.own[u]]===u?GEN:0))o.push({k:'mv',t,to:u,fly:true})}
   if(s.era==='futura'&&!s.sp[p])for(let u=0;u<NT;u++)if(s.own[u]!==p&&s.n[u]>3)o.push({k:'ray',t:u});return o}
-function botPlan(s0,p,noise=.5){const s=clone(s0),out=[];for(let i=0;i<4;i++){let best=null,bv=-1e9;
+function botPlan(s0,p,noise=.5){const s=clone(s0),out=[];s.dice=0;for(let i=0;i<4;i++){let best=null,bv=-1e9;
   for(const o of options(s,p)){const c=clone(s),od=[];od[p]=o;for(let q=0;q<s.np;q++)if(!od[q])od[q]=null;resolve(c,od);const v=value(c,p,i)+Math.random()*noise;if(v>bv){bv=v;best=o}}
   out.push(best);if(best){const od=Array(s.np).fill(null);od[p]=best;resolve(s,od)}}return out}

@@ -1,5 +1,5 @@
 /* Xera os mapas de Galicia, Mediterráneo, Marte e Inferno en src/mapas/.
-   Uso (nunha carpeta con `npm i world-atlas es-atlas us-atlas topojson-client simplex-noise@4` e france.geojson, de github.com/gregoiredavid/france-geojson: regions-avant-redecoupage-2015.geojson): node mapas.cjs <repo> [mapa] */
+   Uso (nunha carpeta con `npm i world-atlas es-atlas us-atlas topojson-client simplex-noise@4` e ne_10m_bathymetry_K_200.geojson, de github.com/nvkelso/natural-earth-vector): node mapas.cjs <repo> [mapa] */
 const fs=require('fs'),path=require('path'),topo=require(path.resolve('node_modules/topojson-client'));
 const {createNoise2D}=require(path.resolve('node_modules/simplex-noise'));
 const [,,R,ONLY]=process.argv;
@@ -14,8 +14,8 @@ const hit=(P,x,y)=>{for(const q of P){const b=q.b;if(x<b[0]||x>b[2]||y<b[1]||y>b
 function make(name,d){const{W,H}=d,ids=d.ids,I=Object.fromEntries(ids.map((k,i)=>[k,i]));let g=new Array(W*H);
   for(let y=0;y<H;y++)for(let x=0;x<W;x++){const k=d.at(x+.5,y+.5);g[y*W+x]=k==null?-1:k=='_'?-2:I[k]??(()=>{throw Error(name+' '+k)})()}
   // fóra anacos soltos; das illas pequenas quedan as de máis de 24 celas
-  const seen=new Uint8Array(W*H);for(let i=0;i<g.length;i++)if(!seen[i]){const q=[i],t=g[i];seen[i]=1;for(const j of q)for(const e of[1,-1,W,-W]){const k=j+e;if(k<0||k>=g.length||Math.abs(k%W-j%W)>1)continue;if(g[k]===t&&!seen[k]){seen[k]=1;q.push(k)}}
-    if(q.length<(t==-1?40:t==-2?60:d.min||24)){const c={};for(const j of q)for(const e of[1,-1,W,-W]){const v=g[j+e];if(v!==undefined&&v!==t)c[v]=(c[v]||0)+1}const b=Object.entries(c).sort((a,b)=>b[1]-a[1])[0];if(b)for(const j of q)g[j]=+b[0]}}
+  for(let v=0;v<(d.pasadas||1);v++){const seen=new Uint8Array(W*H);for(let i=0;i<g.length;i++)if(!seen[i]){const q=[i],t=g[i];seen[i]=1;for(const j of q)for(const e of[1,-1,W,-W]){const k=j+e;if(k<0||k>=g.length||Math.abs(k%W-j%W)>1)continue;if(g[k]===t&&!seen[k]){seen[k]=1;q.push(k)}}
+    if(q.length<(t==-1?40:t==-2?60:d.min||24)){const c={};for(const j of q)for(const e of[1,-1,W,-W]){const v=g[j+e];if(v!==undefined&&v!==t)c[v]=(c[v]||0)+1}const b=Object.entries(c).sort((a,b)=>b[1]-a[1])[0];if(b)for(const j of q)g[j]=+b[0]}}}
   const adj={};for(let y=0;y<H;y++)for(let x=0;x<W;x++)for(const[a,b]of[[1,0],[0,1]]){if(x+a>=W||y+b>=H)continue;const p=g[y*W+x],q=g[(y+b)*W+x+a];if(p>=0&&q>=0&&p!==q){const k=[p,q].sort((m,n)=>m-n).join();adj[k]=(adj[k]||0)+1}}
   const land=Object.entries(adj).filter(([,v])=>v>=(d.edge||9)).map(([k])=>k.split(',').map(i=>ids[i]).join('-'));
   const weak=Object.entries(adj).filter(([,v])=>v<(d.edge||9)).map(([k,v])=>k.split(',').map(i=>ids[i]).join('-')+':'+v);
@@ -151,12 +151,6 @@ espana(){
      const lo=x0+x/kx,la=y0-y/ky;return hit(P,lo,la)||hit(Q,lo,la)},
    sea:'bal-bcn bal-val bal-ali lpa-tfe tfe-hue lpa-cad',
    reg:[['enor',4,'crn lug our pon ast can'],['evas',3,'biz gip ala nav rio'],['eara',5,'hca zar ter lle gir bcn tar'],['ecyl',6,'leo zam sal avi seg sor bur pal vld'],['ecen',5,'mad gua cue tol crl alb cac bad'],['elev',4,'cas val ali mur bal'],['eand',5,'hue sev cad cor mal gra jae alm'],['ecan',1,'lpa tfe']]})},
-francia(){
-  const K={'11':'idf','21':'cha','22':'pic','23':'hno','24':'cen','25':'bno','26':'bou','31':'npc','41':'lor','42':'als','43':'frc','52':'pdl','53':'bre','54':'poi','72':'aqu','73':'mid','74':'lim','82':'rho','83':'auv','91':'lan','93':'pac','94':'crs'};
-  const P=polys(JSON.parse(fs.readFileSync('france.geojson')).features.filter(f=>K[f.properties.code]),f=>K[f.properties.code]),Q=polys(WA('10m').filter(f=>/^(Spain|Italy|Switzerland|Germany|Belgium|Luxembourg|Netherlands|United Kingdom|Andorra|Monaco)$/.test(f.properties.name)),()=>'_');
-  const W=600,H=600,kx=40,ky=58,x0=-5.1,y0=51.35;
-  make('francia',{W,H,era:'antiga',ids:Object.values(K),edge:8,min:40,at:(x,y)=>{const lo=x0+x/kx,la=y0-y/ky;return hit(P,lo,la)||hit(Q,lo,la)},sea:'crs-pac crs-lan bno-npc',
-   reg:[['fnor',3,'npc pic hno bno idf'],['fest',3,'cha lor als frc bou'],['foes',2,'bre pdl cen poi'],['fsuo',2,'aqu lim mid'],['fsue',3,'auv rho pac lan crs']]})},
 europa(){
   const G={isl:['Iceland'],irl:['Ireland'],gbr:['United Kingdom','Isle of Man'],por:['Portugal'],esp:['Spain','Andorra'],fra:['France','Monaco'],ben:['Belgium','Netherlands','Luxembourg'],ale:['Germany'],din:['Denmark'],nor:['Norway'],sue:['Sweden'],fin:['Finland','Åland'],est:['Estonia'],let:['Latvia'],lit:['Lithuania'],pol:['Poland'],che:['Czechia'],esv:['Slovakia'],aus:['Austria'],sui:['Switzerland','Liechtenstein'],ita:['Italy','San Marino','Vatican','Malta'],hun:['Hungary'],adr:['Croatia','Slovenia','Bosnia and Herz.'],bak:['Serbia','Kosovo','Montenegro','Macedonia','Albania'],gre:['Greece'],bul:['Bulgaria'],rum:['Romania'],mol:['Moldova'],ucr:['Ukraine'],bie:['Belarus'],rus:['Russia'],tur:['Turkey'],cau:['Georgia','Armenia','Azerbaijan'],chi:['Cyprus','N. Cyprus']};
   const by={};for(const k in G)G[k].forEach(n=>by[n]=k);const all=WA('50m').filter(f=>f.geometry),P=polys(all.filter(f=>by[f.properties.name]),f=>by[f.properties.name]).filter(q=>q.b[2]-q.b[0]<200||q.v!='rus'),Q=polys(all.filter(f=>!by[f.properties.name]),()=>'_');
@@ -167,6 +161,29 @@ europa(){
   make('europa',{W,H,era:'moderna',ids:Object.keys(G),edge:6,min:40,at:(x,y)=>{const lo=inv(LX,x),la=inv(LY,y);let k=hit(P,lo,la);if(k=='rus'&&lo>32.4&&lo<36.7&&la<46.3&&la>44.2)k='ucr';return k||hit(Q,lo,la)},
    sea:'isl-nor isl-gbr irl-gbr gbr-fra gbr-ben gbr-nor din-sue din-nor ita-gre ita-bak gre-tur fin-est sue-let chi-tur chi-gre esp-ita',
    reg:[['eunor',5,'isl nor sue fin din'],['eubal',2,'est let lit'],['euoes',4,'irl gbr fra ben'],['eusur',3,'por esp ita sui'],['eucen',5,'ale pol che esv aus hun'],['eubak',4,'adr bak gre bul rum'],['eules',5,'mol ucr bie rus'],['euasi',2,'tur cau chi']]})},
+africa(){
+  const G={mar:['Morocco'],shr:['W. Sahara'],alx:['Algeria'],tun:['Tunisia'],lib:['Libya'],exi:['Egypt'],mau:['Mauritania'],mal:['Mali'],nix:['Niger'],cha:['Chad'],sud:['Sudan'],ssd:['S. Sudan'],eri:['Eritrea','Djibouti'],eti:['Ethiopia'],som:['Somalia','Somaliland'],sen:['Senegal','Gambia','Guinea-Bissau'],gui:['Guinea','Sierra Leone','Liberia'],cdm:["Côte d'Ivoire"],bur:['Burkina Faso'],gha:['Ghana','Togo','Benin'],nga:['Nigeria'],cam:['Cameroon','Eq. Guinea'],rca:['Central African Rep.'],gab:['Gabon','Congo'],rdc:['Dem. Rep. Congo'],uga:['Uganda','Rwanda','Burundi'],ken:['Kenya'],tan:['Tanzania'],ang:['Angola'],zam:['Zambia'],moz:['Mozambique','Malawi'],zim:['Zimbabwe'],bot:['Botswana'],nam:['Namibia'],saf:['South Africa','Lesotho','eSwatini'],mad:['Madagascar']};
+  const by={};for(const k in G)G[k].forEach(n=>by[n]=k);const all=WA('50m').filter(f=>f.geometry),P=polys(all.filter(f=>by[f.properties.name]),f=>by[f.properties.name]),Q=polys(all.filter(f=>!by[f.properties.name]&&!/^(Russia|Fiji)$/.test(f.properties.name)),()=>'_');
+  const W=660,H=700,k=8.9,x0=-20,y0=39.6;
+  make('africa',{W,H,era:'antiga',ids:Object.keys(G),edge:6,min:40,at:(x,y)=>{const lo=x0+x/k,la=y0-y/k/1.02;return hit(P,lo,la)||hit(Q,lo,la)},sea:'mad-moz mad-tan mad-saf',
+   reg:[['afno',5,'mar shr alx tun lib exi'],['afsh',5,'mau mal nix cha sud'],['afoe',5,'sen gui cdm bur gha nga'],['afce',4,'cam rca gab rdc'],['afle',5,'ssd eri eti som ken uga tan'],['afsu',5,'ang zam moz zim bot nam saf mad']]})},
+/* Hai 20 000 anos: o mar 120 m máis baixo (terra = o que hoxe está a menos de 200 m de fondo) e o xeo tapando o norte.
+   O mapa vai de África a América cara ao leste, como a viaxe da xente, para que Beringia quede enteira */
+glaciar(){
+  const un=q=>{const p=q.p.map(r=>{let o=0;return r.map(([a,b],i)=>{if(i){const d=a-r[i-1][0];if(d>180)o-=360;else if(d<-180)o+=360}return[a+o,b]})}),X=p[0].map(a=>a[0]),Y=p[0].map(a=>a[1]);return{v:q.v,p,b:[Math.min(...X),Math.min(...Y),Math.max(...X),Math.max(...Y)]}};
+  const P=polys(WA('50m').filter(f=>f.geometry&&f.properties.name!='Antarctica'),()=>1).map(un),D=polys(JSON.parse(fs.readFileSync('ne_10m_bathymetry_K_200.geojson')).features,()=>1).map(q=>({...q,p:q.p.filter(r=>r.length>8||r==q.p[0])}));
+  const S={ibe:[-3,42],dog:[1,51.5],dan:[19,46],est:[42,50],mag:[2,31],sah:[8,21],nil:[30,23],gui:[-6,10],con:[19,2],rif:[38,3],kal:[22,-24],ara:[46,25],zag:[59,34],ind:[78,20],alt:[80,52],sib:[104,62],kol:[146,65],gob:[103,43],chi:[113,29],amu:[131,49],nip:[136,36],sun:[104,2],bor:[116,2],pap:[139,-7],aus:[121,-24],mur:[146,-31],ber:[183,63],yuk:[208,65],oes:[241,41],pra:[259,37],apa:[277,35],mex:[259,21],ori:[294,5],and:[284,-10],ama:[307,-10],pam:[299,-31],pat:[290,-46]};
+  const xeo=[[[205,84],[222,70],[219,62],[206,60.5],[206,57],[222,55],[232,50],[238,47.4],[248,48],[260,44.5],[266,42],[277,40],[288,41],[300,43],[312,47],[320,58],[345,60],[345,84]],[[-25,84],[-25,51.5],[-5,51.9],[1,53.2],[9,54],[15,52.2],[25,54],[34,58.5],[43,64],[56,68],[68,72],[92,76],[96,84]]].map(r=>({p:[r]}));
+  const W=800,H=420,inv=(T,v)=>{for(let i=1;i<T.length;i++)if(v<=T[i][1]||i==T.length-1){const[a,b]=[T[i-1],T[i]];return a[0]+(b[0]-a[0])*(v-a[1])/(b[1]-a[1])}},LX=[[-21,0],[60,232],[150,475],[185,555],[232,622],[329,800]],LY=[[79,0],[62,58],[-57,420]];
+  const wa=noise(21,.02),wb=noise(22,.02),wi=noise(23,.03);
+  make('glaciar',{W,H,era:'antiga',ids:Object.keys(S),edge:6,min:40,pasadas:3,at:(x,y)=>{if(y<5||x<4||x>W-4)return null;const lo=inv(LX,x),la=inv(LY,y),lw=lo>180?lo-360:lo;
+    if(!hit(P,lo,la)&&!hit(P,lo-360,la)&&!hit(P,lo+360,la)&&hit(D,lw,la))return null;
+    const l=lo+wa(x,y)*5,m=la+wb(x,y)*4;
+    if(xeo.some(q=>inR(q.p[0],lo+wi(x,y)*2,la+wi(y,x)*1.6)))return'_';
+    if(lo>42&&lo<52&&la<-10&&la>-27||lo>158&&la<-10&&lo<240||lo>195&&lo<206&&la<30||la>76)return null; // Madagascar, Zelandia e Hawai quedan fóra
+    let b=null,bd=1e9;for(const k in S){const[a,c]=S[k],d=Math.hypot((l-a)*Math.cos((la+c)/2*Math.PI/180),m-c);if(d<bd){bd=d;b=k}}return b},
+   sea:'ibe-mag nip-amu sun-pap bor-pap yuk-oes aus-bor',
+   reg:[['gleu',4,'ibe dog dan est'],['glaf',5,'mag sah nil gui con rif kal'],['glas',5,'ara zag ind alt gob chi amu nip'],['glsu',4,'sun bor pap aus mur'],['glbe',3,'sib kol ber yuk'],['glna',3,'oes pra apa mex'],['glsa',4,'ori and ama pam pat']]})},
 eeuu(){
   const G={wa:'Washington',or:'Oregon',ca:'California',nv:'Nevada',id:'Idaho',mt:'Montana',wy:'Wyoming',ut:'Utah',az:'Arizona',co:'Colorado',nm:'New Mexico',nd:'North Dakota',sd:'South Dakota',ne:'Nebraska',ks:'Kansas',ok:'Oklahoma',tx:'Texas',mn:'Minnesota',ia:'Iowa',mo:'Missouri',ar:'Arkansas',la:'Louisiana',wi:'Wisconsin',il:'Illinois',mi:'Michigan',in:'Indiana',oh:'Ohio',ky:'Kentucky',tn:'Tennessee',ms:'Mississippi',al:'Alabama',ga:'Georgia',fl:'Florida',sc:'South Carolina',nc:'North Carolina',va:'Virginia',wv:'West Virginia',pa:'Pennsylvania',ny:'New York',me:'Maine'};
   const by={};for(const k in G)by[G[k]]=k;['Vermont','New Hampshire','Massachusetts','Connecticut','Rhode Island'].forEach(n=>by[n]='nen');['New Jersey','Delaware','Maryland','District of Columbia'].forEach(n=>by[n]='del');
