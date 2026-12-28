@@ -6,10 +6,7 @@ Se juega en **https://achanta.vercel.app** (Vercel publica solo lo que hay en `m
 ## Reglas en corto
 
 - Cada día das 4 órdenes en secreto (alba, mediodía, tarde y noche) y todo se resuelve a la vez, sin dados.
-- **Conquista total:** gana el último imperio en pie, o quien acabe un día con 2 de cada 3 territorios (los demás achantan). Cada bando tiene 3 vidas y pierde una si capturan a su general, como mucho una cada dos días; el general vuelve con 5 tropas. Sin vidas, todo lo suyo pasa a quien lo capturó y sigue como pirata.
-- **Cuentas:** tropas +2 si está el general y +4 si hay defensa. El mayor gana y pierde lo que sumaba el segundo; los extras paran golpes, pero no son tropas. Caben 15 tropas por territorio.
-- **Épocas:** antigua (solo vecinos), moderna (un avión al día: llega la mitad) y futura (un rayo al día: quema la mitad, 5 como mucho).
-- **Mapas:** mundo, Galicia, Roma, Marte e Infierno, de 27 o 28 territorios.
+- **Conquista total:** hasta que queda un solo imperio. Cada bando tiene 3 vidas y pierde una cada vez que capturan a su general; sin vidas, todo lo suyo pasa a quien lo capturó. Quien cae sigue como pirata.
 - **Partida rápida:** gana quien acabe un día en la meta de territorios o cumpla su carta; 10 días como mucho.
 - Se puede empezar **juntos** (3 territorios y aldeas neutrales) o **repartidos** (se sortea todo el mapa).
 
@@ -20,10 +17,10 @@ Se juega en **https://achanta.vercel.app** (Vercel publica solo lo que hay en `m
 | `index.html` | El juego completo. **Se genera solo: no se edita a mano.** |
 | `src/index.html` | Pantalla, textos y estilos |
 | `src/motor.js` | Las reglas y los bots (las usan la web y el servidor) |
-| `src/mapas/*.json` | Los mapas: celdas, conexiones, zonas, cartas y salidas |
+| `src/mapa.json` | El mapa en celdas |
 | `build.py` | Junta lo de `src/` en `index.html` y copia las reglas al servidor |
 | `supabase/` | El modo en línea |
-| `tools/` | Cómo se generaron los mapas (`mundo.cjs`, `mapas.cjs`) y las salidas igualadas (`saidas.cjs`) |
+| `tools/xerar-mapa.cjs` | Cómo se generó el mapa (necesita `world-atlas` y `topojson-client`) |
 
 Después de cambiar algo en `src/`: `python3 build.py`. Si cambian las reglas, hay que volver a desplegar también la función `achanta` en Supabase, o la web y el servidor no jugarán igual.
 
@@ -35,6 +32,6 @@ Proyecto de Supabase `xogos`, ya montado:
 - Edge Function `achanta` (`supabase/functions/achanta/`): crea las salas, guarda cartas y órdenes en secreto y resuelve cada día.
 - Las salas sin movimiento en 21 días se borran solas.
 
-Mapas: Natural Earth (dominio público) y municipios de es-atlas (datos del IGN). Marte e Infierno son inventados. Tipografía: Jersey 10 (licencia OFL).
+Mapa: Natural Earth (dominio público). Tipografía: Jersey 10 (licencia OFL).
 
 by ancho

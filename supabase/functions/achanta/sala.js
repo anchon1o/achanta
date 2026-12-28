@@ -1,7 +1,7 @@
 /* Achanta · modo en liña. Toda a lóxica das salas vive aquí, no servidor:
    as cartas e as ordes son secretas ata que se resolve o día, e ninguén pode tocar o estado.
    db = {ler(id), crear(fila), gardar(id, rev, cambios) -> true|false, limpar()} */
-import { newGame, dawn, night, resolve, botPlan, clone, useMap, ADJ, NT, MAPS, ERAS } from './motor.js';
+import { newGame, dawn, night, resolve, botPlan, clone, count, ADJ, NT, OBJ } from './motor.js';
 
 const ABC = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
 const azar = (n, abc) => [...crypto.getRandomValues(new Uint8Array(n))].map((b) => abc[b % abc.length]).join('');
@@ -19,11 +19,10 @@ function plano(plan, s, p) {
     const o = plan[i];
     if (!o || !int(o.t)) return null;
     if (s.out[p]) { if (o.k !== 'raid' || raid) return null; raid = true; return { k: 'raid', t: o.t }; }
-    if (o.k === 'ray') return s.era === 'futura' ? { k: 'ray', t: o.t } : null;
     if (o.k === 're' || o.k === 'dig') return { k: o.k, t: o.t };
     if (o.k !== 'mv' || !int(o.to) || o.to === o.t) return null;
     const veciño = ADJ[o.t].includes(o.to);
-    if (o.fly) return veciño || s.era !== 'moderna' ? null : { k: 'mv', t: o.t, to: o.to, fly: true };
+    if (o.fly) return veciño ? null : { k: 'mv', t: o.t, to: o.to, fly: true };
     return veciño ? { k: 'mv', t: o.t, to: o.to, all: !!o.all } : null;
   });
 }
@@ -42,7 +41,7 @@ function dia(e, seg) {
   for (let i = 0; i < 4; i++) resolve(s, plans.map((x) => x[i]));
   const fin = night(s);
   let rb = null;
-  if (!fin) { s.day++; const r = dawn(s); rb = { reb: [...r], bonus: r.bonus, cards: r.cards, guard: r.guard }; }
+  if (!fin) { s.day++; const r = dawn(s); rb = { reb: [...r], bonus: r.bonus, cards: r.cards }; }
   e.last = { dia: antes.day, s: antes, plans, rb };
   e.s = { ...s, obj: null };
   e.enviadas = []; seg.plans = {};
@@ -61,7 +60,7 @@ export async function xogar(b, db) {
   if (!b || typeof b !== 'object') return erro('datos');
   if (b.accion === 'crear') {
     const nome = limpo(b.nome); if (!nome) return erro('nome');
-    const cfg = { modo: b.modo === 'rapida' ? 'rapida' : 'total', ini: b.ini === 'repartido' ? 'repartido' : 'xuntos', mapa: Object.hasOwn(MAPS, b.mapa) ? b.mapa : 'mundo', era: ERAS.includes(b.era) ? b.era : 'antiga', np: Math.min(6, Math.max(2, b.np | 0)), tempo: TEMPOS.includes(b.tempo) ? b.tempo : 120 };
+    const cfg = { modo: b.modo === 'rapida' ? 'rapida' : 'total', ini: b.ini === 'repartido' ? 'repartido' : 'xuntos', np: Math.min(6, Math.max(2, b.np | 0)), tempo: TEMPOS.includes(b.tempo) ? b.tempo : 120 };
     const tok = crypto.randomUUID();
     await db.limpar();
     for (let q = 0; q < 6; q++) {
@@ -74,7 +73,6 @@ export async function xogar(b, db) {
   for (let q = 0; q < 8; q++) { // se alguén gardou á vez, volve ler e repite
     const f = await db.ler(id);
     if (!f) return erro('sala');
-    useMap(f.estado.cfg.mapa); // de aquí a gardar non hai esperas: ningunha outra sala pode cambiar o mapa polo medio
     const e = f.estado, seg = f.segredo, p = b.tok ? seg.tok.indexOf(b.tok) : -1;
     let limite = f.limite, ret = { ok: true };
     if (b.accion === 'unirse') {
@@ -91,7 +89,7 @@ export async function xogar(b, db) {
       if (p !== 0) return erro('permiso');
       if (e.fase !== 'sala') return { ok: true };
       while (e.seats.length < e.cfg.np) { e.seats.push({ nome: '', bot: true, faltas: 0 }); seg.tok.push(null); }
-      const s = newGame(e.cfg.np, e.cfg.modo, e.cfg.ini, e.cfg.mapa, e.cfg.era); dawn(s);
+      const s = newGame(e.cfg.np, e.cfg.modo, e.cfg.ini); dawn(s);
       seg.obj = s.obj; seg.plans = {}; e.s = { ...s, obj: null }; e.fase = 'xogo'; e.last = null; e.enviadas = []; delete e.obj;
       e.partida = (e.partida || 0) + 1; limite = prazo(e);
     } else if (b.accion === 'enviar') {
