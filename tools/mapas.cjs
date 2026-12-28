@@ -23,16 +23,21 @@ function make(name,d){const{W,H}=d,ids=d.ids,I=Object.fromEntries(ids.map((k,i)=
   const cen=ids.map((id,t)=>{if(d.cen?.[id])return d.cen[id];let b=[0,0],bs=-1;let mx=0,my=0,c=0;for(let i=0;i<g.length;i++)if(g[i]===t){mx+=i%W;my+=i/W|0;c++}if(!c)throw Error('baleiro '+id);mx/=c;my/=c;
     for(let y=2;y<H;y+=2)for(let x=2;x<W;x+=2){if(g[y*W+x]!==t)continue;let r=0;for(;r<34;r+=2){let ok=true;for(let a=0;a<12&&ok;a++){const X=Math.round(x+Math.cos(a*Math.PI/6)*r*1.15),Y=Math.round(y+Math.sin(a*Math.PI/6)*r);if(X<0||Y<0||X>=W||Y>=H||g[Y*W+X]!==t)ok=false}if(!ok)break}const s=r-Math.hypot(x-mx,y-my)*.12;if(s>bs){bs=s;b=[x,y]}}return b});
   const A=ids.map(()=>new Set());[...land,...d.sea.split(' ').filter(Boolean)].forEach(e=>{const[a,b]=e.split('-').map(k=>I[k]);if(a==null||b==null)throw Error(e);A[a].add(b);A[b].add(a)});
+  fs.writeFileSync(name+'.ppm',Buffer.concat([Buffer.from(`P6 ${W} ${H} 255\n`),Buffer.from(g.flatMap((v,i)=>{const c=cen.some(c=>Math.abs(c[0]-i%W)<4&&Math.abs(c[1]-(i/W|0))<4);return c?[0,0,0]:v==-1?[30,70,100]:v==-2?[70,80,80]:[80+v*67%170,80+v*113%170,80+v*41%170]}))]));
   // cartas: 8 rutas de 6 territorios seguidos, repartidas polo mapa
-  const r=rng(5),use=ids.map(()=>0),obj={},dist=s=>{const D=ids.map(()=>99);D[s]=0;const q=[s];for(const a of q)for(const b of A[a])if(D[b]==99){D[b]=D[a]+1;q.push(b)}return D};if(dist(0).includes(99))throw Error('illado '+ids[dist(0).indexOf(99)]);
+  const r=rng(5),use=ids.map(()=>0),obj={},dist=s=>{const D=ids.map(()=>99);D[s]=0;const q=[s];for(const a of q)for(const b of A[a])if(D[b]==99){D[b]=D[a]+1;q.push(b)}return D};if(dist(0).includes(99)){console.log('ILLADOS',name,ids.filter((_,i)=>dist(0)[i]==99).join(' '));return}
   for(let c=0;c<8;c++){let best=null,bs=1e9;for(let q=0;q<4000;q++){const p=[Math.floor(r()*ids.length)];while(p.length<6){const n=[...A[p.at(-1)]].filter(u=>!p.includes(u));if(!n.length)break;p.push(n[Math.floor(r()*n.length)])}if(p.length<6)continue;const s=p.reduce((a,t)=>a+use[t]**2*3+use[t],0)-dist(p[0])[p[5]]*2+Math.abs(p.reduce((a,t)=>a+A[t].size,0)-6*A.reduce((a,x)=>a+x.size,0)/ids.length)*.8;const k=ids[p[0]]+'-'+ids[p[5]];if(s<bs&&!obj[k]&&!obj[ids[p[5]]+'-'+ids[p[0]]]){bs=s;best=p}}best.forEach(t=>use[t]++);obj[ids[best[0]]+'-'+ids[best[5]]]=best.map(t=>ids[t]).join(' ')}
   let rle='',p=0;while(p<g.length){let n=1;while(g[p+n]===g[p])n++;rle+=(g[p]==-1?'.':g[p]==-2?'_':String.fromCharCode(g[p]<26?97+g[p]:65+g[p]-26))+(n>1?n:'');p+=n}
   const out={era:d.era,ids,reg:d.reg.map(([k,v,t])=>({k,v,t})),sea:d.sea,land:land.join(' '),obj,starts:SA[name]||ids.join(' '),...(d.wrap?{wrap:d.wrap}:{}),W,H,cen,rle};
   const all=d.reg.flatMap(x=>x[2].split(' '));if(all.length!==ids.length||new Set(all).size!==ids.length)throw Error('zonas '+ids.filter(k=>!all.includes(k)));
   fs.writeFileSync(R+'/src/mapas/'+name+'.json',JSON.stringify(out));
   const a=ids.map((k,i)=>k+':'+A[i].size+'/'+g.filter(v=>v===i).length);console.log(name,ids.length,'rle',rle.length,'febles',weak.join(' '));console.log(a.join(' '));
-  fs.writeFileSync(name+'.ppm',Buffer.concat([Buffer.from(`P6 ${W} ${H} 255\n`),Buffer.from(g.flatMap((v,i)=>{const c=cen.some(c=>Math.abs(c[0]-i%W)<4&&Math.abs(c[1]-(i/W|0))<4);return c?[0,0,0]:v==-1?[30,70,100]:v==-2?[70,80,80]:[80+v*67%170,80+v*113%170,80+v*41%170]}))]))}
+}
 
+/* Mapas de fantasía: cada territorio é unha mancha [x,y,radio,grupo,estiramento]; os do mesmo grupo tócanse, os outros quedan separados por mar */
+function blobs(name,d){const{W,H,C}=d,ids=Object.keys(C),sd=d.seed,wa=noise(sd,.022,3),wb=noise(sd+1,.022,3),n=noise(sd+2,.035,3),k=d.warp||12,gap=d.gap||10;
+  make(name,{edge:7,min:70,...d,ids,at:(x,y)=>{if(Math.min(x,y,W-x,H-y)<4+n(x,y)*3)return null;if(d.hole?.(x+wa(x,y)*k,y+wb(x,y)*k,n(x,y)))return d.inhole?.(x,y,n(x,y))||null;const u=x+wa(x,y)*k,v=y+wb(x,y)*k;let b=null,bd=9;const D={};for(const i of ids){const[a,c,r,,e=1]=C[i],q=Math.hypot((u-a)/e,v-c)/r;D[i]=q;if(q<bd){bd=q;b=i}}
+    if(bd+n(x,y)*.22>1.08)return null;const g=C[b][3];for(const i of ids)if(i!==b&&C[i][3]!==g){if((D[i]-1)*C[i][2]-(bd-1)*C[b][2]<gap)return null}return b}})}
 const WA=n=>{const w=JSON.parse(fs.readFileSync(`node_modules/world-atlas/countries-${n}.json`));return topo.feature(w,w.objects.countries).features};
 const M={
 galicia(){
@@ -102,6 +107,50 @@ oz(){
      const pair=[R[0][0],R[1][0]].sort().join('-');if(R[1][1]-R[0][1]<13&&['ev-nom','bob-reg','ix-nol','pin-rin','mer-mo'].includes(pair))return null;return R[0][0]},
    sea:'ix-ske ev-mom nol-loo whe-yip nom-oog whi-ugu mer-nim mo-pip bob-jin pin-ute rin-gli reg-mrt',
    reg:[['Gillikin',4,F[0].join(' ')],['Winkie',4,'oog her yip win ugu thi'],['Oz',5,'cab ama esm esp cam rio'],['Munchkin',4,'mun pip ojo nim leo cho'],['Quadling',4,F[4].join(' ')],['Ev',4,'ev ix nol nom whe whi'],['Mo',4,'mo mer bob rin pin reg']]})},
+hiboria(){
+  const P={van:[20,8],asg:[37,8],hip:[55,10],cim:[27,20],fro:[43,20],bri:[58,22],stp:[73,10],pic:[9,29],bos:[18,35],gun:[29,29],aqu:[30,38],nem:[43,31],cor:[54,33],zam:[66,31],zin:[18,48],poi:[30,47],arg:[29,56],ofi:[42,41],kot:[51,46],jau:[63,42],jor:[58,55],tur:[73,49],hir:[94,28],jit:[95,48],she:[43,56],zua:[67,61],sti:[46,67],jem:[34,68],lux:[57,68],kus:[36,78],dar:[48,79],kes:[59,79],pun:[71,76],zem:[64,90],atl:[43,91],ira:[79,63],afg:[88,58],ven:[92,71],kos:[85,82],agr:[72,38]};
+  const W=700,H=600,C={};for(const k in P)C[k]=[P[k][0]*6.8+10,P[k][1]*5.9+14,k=='hir'||k=='stp'?66:52,1];C.bar=[46,372,24,2,1.3];
+  const vx=572,vy=208;C.xap=[vx,vy+8,1,3];
+  blobs('hiboria',{W,H,C,seed:61,era:'antiga',warp:13,hole:(u,v,n)=>((u-vx)/40)**2+((v-vy)/104)**2+n*.25<1,inhole:(x,y,n)=>Math.hypot((x-vx)/1.1,y-vy-8)+n*6<19?'xap':null,
+   sea:'bar-zin bar-arg bar-jem agr-xap xap-hir pic-van',
+   reg:[['hnor',4,'van asg hip cim fro stp'],['hoes',5,'pic bos gun aqu poi zin bar'],['hcen',4,'nem cor zam bri ofi'],['hsur',4,'arg kot jau jor she zua'],['Estigia',2,'sti jem lux'],['Kush',4,'kus dar kes pun zem atl'],['heste',6,'tur agr xap hir jit ira afg ven kos']]})},
+sono(){
+  const P={bos:[20,25],nir:[13,34],ult:[27,35],kla:[10,45],hat:[21,45],ska:[33,46],mna:[13,57],sar:[24,57],dyl:[34,58],
+   kad:[34,8,2],len:[47,9,2],ink:[60,10,2],srk:[52,20,2],
+   thr:[62,36,3],kle:[73,33,3],hla:[63,48,3],cel:[76,46,3],oot:[88,42,3],ara:[84,55,3],
+   tal:[8,74,4],son:[17,82,5],ori:[45,72,6],ngr:[56,70,6],par:[72,69,7],
+   lua:[88,9,8],cra:[93,21,8],
+   pno:[36,91,9],zin:[49,91,9],cri:[62,90,9]};
+  const W=640,H=600,C={};for(const k in P){const[x,y,g=1]=P[k];C[k]=[x*6.1+16,y*5.8+14,g==4||g==5||g==7?31:g==8?35:41,g]}C.ser=[474,352,20,10,1.4];C.ara[2]=34;
+  blobs('sono',{W,H,C,seed:71,era:'antiga',warp:14,gap:12,sea:'kla-tal tal-son son-sar dyl-ori ngr-par par-ara hla-ngr cel-ser ser-par ska-thr bos-kad srk-thr ink-lua lua-kle cra-oot dyl-pno zin-ori cri-par srk-ult'.replace('lua-kle ',''),
+   reg:[['skai',5,'bos nir ult kla hat ska mna sar dyl'],['kadath',3,'kad len ink srk'],['ooth',4,'thr kle hla cel oot ara ser'],['mares',3,'tal son ori ngr par'],['lua',2,'lua cra'],['abismo',3,'pno zin cri']]})},
+gulliver(){
+  const P={lil:[14,12,1,30],mil:[24,14,1,30],bel:[18,22,1,30],ble:[37,10,2,30],ovo:[44,18,2,30],
+   bro:[72,10,3,54],lor:[84,18,3,54],fla:[90,34,3,50],tri:[72,26,3,50],vol:[60,18,3,40],
+   lap:[39,42,4,27],ima:[48,42,4,27],
+   lag:[14,44,5,42],mun:[24,52,5,42],mal:[13,59,5,42],lin:[25,65,5,38],
+   lug:[56,58,6,38],tra:[66,56,6,38],clu:[61,67,6,36],glb:[42,64,7,30],
+   hou:[78,72,8,44],ave:[90,68,8,42],yah:[84,84,8,44],ped:[70,84,8,38],
+   red:[14,86,9,38],men:[28,87,9,36],hol:[48,87,10,40]};
+  const W=640,H=580,C={};for(const k in P){const[x,y,g,r]=P[k];C[k]=[x*6.1+14,y*5.6+16,r,g]}
+  blobs('gulliver',{W,H,C,seed:83,era:'antiga',warp:12,gap:11,sea:'mil-ble bel-lag ovo-vol lap-lag ima-tra lap-ble fla-tra glb-lin glb-lug clu-hol hou-tra ave-fla ped-hol men-hol red-mal men-lin lap-glb',
+   reg:[['Lilliput',2,'lil mil bel'],['Blefuscu',2,'ble ovo lap ima'],['gxig',4,'bro lor fla tri vol'],['Balnibarbi',3,'lag mun mal lin'],['Luggnagg',3,'lug tra clu glb'],['gcab',3,'hou ave yah ped'],['gcasa',2,'red men hol']]})},
+panxea(){
+  const P={ala:[28,8],lau:[24,18],gro:[42,12],apa:[33,27],cor:[14,26],bal:[55,17],sib:[69,8],ura:[68,20],kaz:[80,17],ava:[46,24],ibe:[43,34],mex:[23,36],
+   sah:[44,45],ama:[29,48],ori:[17,47],ara:[57,46],con:[46,57],bra:[32,60],pat:[21,72],kar:[47,69],and:[17,60],mad:[58,58],ind:[66,64],ant:[52,82],ros:[36,80],aus:[72,77],zel:[62,90]};
+  const W=600,H=620,C={};for(const k in P)C[k]=[P[k][0]*6+16,P[k][1]*6.2+16,53,1];C.chn=[540,196,30,2];C.chs=[528,268,30,3];C.cim=[460,268,26,4,1.4];
+  blobs('panxea',{W,H,C,seed:97,era:'antiga',warp:15,gap:11,sea:'chn-kaz chn-chs chs-cim cim-ara cim-ura chs-ind',
+   reg:[['Laurasia',5,'ala lau gro apa cor ava mex'],['paleste',4,'bal sib ura kaz ibe'],['Tetis',2,'chn chs cim'],['pgon',5,'sah ama ori ara con bra and mad'],['psur',5,'pat kar ind ant ros aus zel']]})},
+corpo(){
+  // silueta: cada peza é unha elipse [x,y,rx,ry]; tócanse as que se solapan
+  const E={cer:[250,48,50,34],cbl:[294,82,30,24],oll:[216,88,34,24],lin:[238,122,34,17],gor:[250,158,24,22],hod:[150,196,42,30],hoi:[350,196,42,30],pud:[202,238,38,50],pui:[298,232,34,42],cor:[272,274,32,29],col:[250,204,26,28],
+   fig:[204,308,44,28],est:[290,322,38,28],rid:[190,352,28,28],rie:[308,364,30,26],del:[248,360,40,30],gro:[250,404,60,24],vex:[250,440,34,22],
+   brd:[116,256,30,44],bri:[384,256,30,44],mad:[92,346,32,48],mai:[408,346,32,48],cxd:[206,496,36,48],cxi:[296,496,36,48],xed:[200,580,30,44],xei:[302,580,30,44],ped:[182,650,44,28],pei:[320,650,44,28]};
+  const W=500,H=690,ids=Object.keys(E),wa=noise(111,.025,3),wb=noise(112,.025,3);
+  make('corpo',{W,H,era:'antiga',ids,edge:7,min:60,at:(x,y)=>{const u=x+wa(x,y)*8,v=y+wb(x,y)*8;let b=null,bd=9;for(const k of ids){const[a,c,r,q]=E[k],d=Math.hypot((u-a)/r,(v-c)/q);if(d<bd){bd=d;b=k}}if(bd>1.16)return null;
+     if(y>470&&Math.abs(x-251)<6)return null;return b},
+   sea:'cor-mad cor-mai cor-cer cor-ped cor-pei cor-rid',
+   reg:[['ccab',3,'cer cbl oll lin gor'],['cpei',4,'pud pui cor col'],['cbra',4,'hod hoi brd bri mad mai'],['cbar',5,'fig est rid rie del gro vex'],['cper',4,'cxd cxi xed xei ped pei']]})},
 mundo42(){
   const G={gro:['Greenland'],mex:['Mexico'],car:['Guatemala','Belize','Honduras','El Salvador','Nicaragua','Costa Rica','Panama','Cuba','Jamaica','Haiti','Dominican Rep.','Puerto Rico','Bahamas'],
   ori:['Colombia','Venezuela','Ecuador','Guyana','Suriname'],and:['Peru','Bolivia'],pat:['Argentina','Chile','Uruguay','Falkland Is.'],pan:['Paraguay'],

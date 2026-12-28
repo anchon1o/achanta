@@ -19,7 +19,7 @@ const objHas=(s,p)=>OBJ[s.obj[p]].filter(t=>s.own[t]===p).length;
 function deal(s){let best=null,bs=99; // reparto justo: cada quien empieza con 1 de sus 6, o lo más cerca posible
   for(let q=0;q<600&&bs;q++){s.obj=Object.keys(OBJ).sort(()=>Math.random()-.5).slice(0,s.np);const d=s.obj.reduce((a,_,p)=>a+Math.abs(objHas(s,p)-1)**2,0);if(d<bs){bs=d;best=s.obj}}s.obj=best}
 function newGame(np=4,modo='rapida',ini='xuntos',mapa='mundo',era){useMap(mapa);if(!ERAS.includes(era))era=MP.era;
-  const s={np,modo,map:MID,era,sp:Array(np).fill(0),goal:modo==='total'?99:goalOf(modo,np),days:MAXD[modo],out:Array(np).fill(0),done:Array(np).fill(0),life:Array(np).fill(LIVES),day:1,own:Array(NT).fill(-1),n:T.map(()=>1+rnd(2)),dig:Array(NT).fill(0),gen:[],caps:Array(np).fill(0)};
+  const s={np,modo,map:MID,era,pob:[0,1,2,3,4,5].sort(()=>Math.random()-.5).slice(0,np),sp:Array(np).fill(0),goal:modo==='total'?99:goalOf(modo,np),days:MAXD[modo],out:Array(np).fill(0),done:Array(np).fill(0),life:Array(np).fill(LIVES),day:1,own:Array(NT).fill(-1),n:T.map(()=>1+rnd(2)),dig:Array(NT).fill(0),gen:[],caps:Array(np).fill(0)};
   const st=[...STARTS].sort(()=>Math.random()-.5),used=[];
   for(const t of st){if(used.length==np)break;if(used.every(u=>!ADJ[u].includes(t)))used.push(t)}
   for(const t of st)if(used.length<np&&!used.includes(t))used.push(t);
