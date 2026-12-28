@@ -10,7 +10,7 @@ function useMap(id){if(!MAPS[id])id='mundo';if(id===MID)return;MID=id;MP=MAPS[id
 useMap('mundo');
 const GEN=2, DIG=4, CAPV=3, CARDV=8, RAID=2, RAY=5; let LIVES=3, GUARD=5, YIELD=2/3, CAP=15; // CAP: tropas que caben en un territorio
 /* Dos modos. rapida: gana quien acabe un día en la meta o cumpla su carta; 10 días como mucho.
-   total: a dominar el mundo, o hasta que alguien acabe un día con 2 de cada 3 territorios y los demás achanten; quien pierde todo queda eliminado y sigue como pirata; la carta da CARDV tropas una vez. */
+   total: a dominar el mundo, o hasta que alguien acabe un día con goalOf('total') territorios y los demás achanten; quien pierde todo queda eliminado y sigue como pirata; la carta da CARDV tropas una vez. */
 const GOALS={rapida:[0,0,16,14,12,10,9],total:[0,0,99,99,99,99,99]}, MAXD={rapida:10,total:30};
 const rnd=n=>Math.floor(Math.random()*n), pick=a=>a[rnd(a.length)];
 // Cartas de objetivo secreto: acabar un día con estos 6 territorios también gana
@@ -31,7 +31,8 @@ function newGame(np=4,modo='rapida',ini='xuntos',mapa='mundo',era){useMap(mapa);
   deal(s);return s}
 const clone=s=>({...s,own:[...s.own],n:[...s.n],dig:[...s.dig],gen:[...s.gen],caps:[...s.caps],out:[...s.out],done:[...s.done],sp:[...(s.sp||Array(s.np).fill(0))],life:[...s.life]});
 const NTs=(s,p)=>{const r=[];for(let t=0;t<NT;t++)if(s.own[t]===p)r.push(t);return r};
-const goalOf=(modo,np)=>modo==='total'?Math.ceil(NT*YIELD):Math.round(GOALS.rapida[np]*NT/27);
+// en el mapa grande basta la mitad: si no, la partida no se acaba nunca
+const goalOf=(modo,np)=>modo==='total'?Math.ceil(NT*(NT>36?1/2:YIELD)):Math.round(GOALS.rapida[np]*NT/27);
 const reinf=(s,p)=>{const c=NTs(s,p).length;return s.modo==='total'?Math.max(2,Math.round(c/2)+(s.day>8?1:0)):c>=11?1:c>=8?2:3};
 const amount=(n,all)=>all?n-1:Math.floor(n/2);
 const landing=n=>Math.floor((n-1)/2); // en avión embarcan todas menos una y llega la mitad
@@ -90,7 +91,7 @@ function gift(s,p,v){const L=[s.gen[p],...NTs(s,p).filter(t=>t!==s.gen[p]&&ADJ[t
 function night(s){s.dig.fill(0);s.sp.fill(0);const R=rank(s),tot=s.modo==='total';
   if(tot)for(let p=0;p<s.np;p++)if(!s.out[p]&&!count(s,p)&&s.life[p]<=0)s.out[p]=s.day;
   const alive=R.filter(r=>r.c>0),w=R.find(r=>r.c>=s.goal||!tot&&objHas(s,r.p)>=OBJN);
-  const y=tot&&R[0].c>=Math.ceil(NT*YIELD)&&R[0].c>(R[1]?.c||0);s.win=w?{p:w.p,why:!tot&&objHas(s,w.p)>=OBJN?'card':'goal'}:tot&&alive.length===1?{p:alive[0].p,why:'last'}:y?{p:R[0].p,why:'yield'}:s.day>=s.days?{p:R[0].p,why:'days'}:null;return!!s.win}
+  const y=tot&&R[0].c>=goalOf('total')&&R[0].c>(R[1]?.c||0);s.win=w?{p:w.p,why:!tot&&objHas(s,w.p)>=OBJN?'card':'goal'}:tot&&alive.length===1?{p:alive[0].p,why:'last'}:y?{p:R[0].p,why:'yield'}:s.day>=s.days?{p:R[0].p,why:'days'}:null;return!!s.win}
 /* Al amanecer: vuelven los generales caídos, y quien se quedó sin tierras (pero con vidas) se rebela en otro sitio */
 function dawn(s){const out=[];out.bonus=[];out.cards=[];out.guard=[];for(let p=0;p<s.np;p++){if(s.out[p])continue;let my=NTs(s,p);
   if(!my.length){let c=[];for(let t=0;t<NT;t++)if(s.own[t]<0)c.push(t);

@@ -37,17 +37,20 @@ const WA=n=>{const w=JSON.parse(fs.readFileSync(`node_modules/world-atlas/countr
 const M={
 galicia(){
   const s=fs.readFileSync(R+'/tools/comarcas.txt','utf8');const{COMARCAS,NOM2COM,COD2COM,chaveNome}=eval('(()=>{'+s+';return{COMARCAS,NOM2COM,COD2COM,chaveNome}})()');
-  const J={fer:'Ferrol,Eume,Ortegal',mar:'A Coruña,Betanzos',ber:'Bergantiños',fis:'Terra de Soneira,Fisterra,Xallas,A Barcala',bar:'Barbanza,Noia,Muros',ord:'Ordes',com:'Santiago,O Sar',arz:'Arzúa,Terra de Melide',
-  mrn:'A Mariña Occidental,A Mariña Central,A Mariña Oriental',cha:'A Terra Chá',lug:'Lugo',fon:'A Fonsagrada,Meira',anc:'Os Ancares',sar:'Sarria',cou:'Quiroga',lem:'Terra de Lemos',ull:'A Ulloa,Chantada',
-  sal:'O Salnés,Caldas',pon:'Pontevedra,O Morrazo',dez:'Deza,Tabeirós-Terra de Montes',vig:'Vigo',min:'O Baixo Miño,O Condado,A Paradanta',rib:'O Ribeiro,O Carballiño',our:'Ourense,Allariz-Maceda',lim:'A Limia,Baixa Limia,Terra de Celanova',ver:'Verín',val:'Valdeorras',tri:'Terra de Trives,Terra de Caldelas,Viana'};
+  // máis costa: as rías ábrense (o oeste vai ampliado) e as illas son territorios, debuxadas máis grandes do que son
+  const J={fer:'Ferrol,Eume',ort:'Ortegal',mar:'A Coruña,Betanzos',ber:'Bergantiños',fis:'Terra de Soneira,Fisterra',mur:'Muros,Noia',bar:'Barbanza',ord:'Ordes,Xallas,A Barcala',com:'Santiago,O Sar',arz:'Arzúa,Terra de Melide',
+  sal:'O Salnés,Caldas',pon:'Pontevedra',mor:'O Morrazo',vig:'Vigo',min:'O Baixo Miño,O Condado,A Paradanta',viv:'A Mariña Occidental,A Mariña Central',rbd:'A Mariña Oriental,Meira',cha:'A Terra Chá',lug:'Lugo,A Ulloa',anc:'A Fonsagrada,Os Ancares',cou:'Sarria,Quiroga',lem:'Terra de Lemos,Chantada',
+  dez:'Deza,Tabeirós-Terra de Montes',our:'Ourense,Allariz-Maceda,O Ribeiro,O Carballiño',lim:'A Limia,Baixa Limia,Terra de Celanova,Verín',val:'Valdeorras,Terra de Trives,Terra de Caldelas,Viana'};
   const by={};for(const k in J)J[k].split(',').forEach(c=>by[c]=k);
   const e=JSON.parse(fs.readFileSync('node_modules/es-atlas/es/municipalities.json')),fc=topo.feature(e,e.objects.municipalities).features;
   const P=polys(fc.filter(f=>/^(15|27|32|36)/.test(f.id)),f=>{const c=COD2COM[f.id]||NOM2COM[chaveNome(f.properties.name)];if(!by[c])throw Error(f.properties.name+' '+c);return by[c]});
   const Q=polys(WA('10m').filter(f=>/^(Spain|Portugal)$/.test(f.properties.name)),()=>'_');
-  const W=432,H=488,x0=-9.42,y0=43.86,k=W/2.82,ky=k/Math.cos(42.8*Math.PI/180);
-  make('galicia',{W,H,era:'antiga',ids:Object.keys(J),edge:12,at:(x,y)=>{const lo=x0+x/k,la=y0-y/ky;return hit(P,lo,la)||(lo>-7.95-(la<42.2?1:0)&&!(la>42.4&&lo<-7.2)?hit(Q,lo,la):null)},
-   sea:'bar-sal fis-bar fer-mrn vig-bar mar-mrn'.replace('fis-bar ','').replace('fer-mrn ',''),
-   reg:[['costa',3,'fer mar ber fis'],['centro',3,'ord com arz bar'],['norte',3,'mrn cha lug fon'],['serra',4,'anc sar cou lem ull'],['rias',3,'sal pon dez vig min'],['sur',4,'rib our lim ver val tri']]})},
+  const W=505,H=540,inv=(T,v)=>{for(let i=1;i<T.length;i++)if(v<=T[i][1]||i==T.length-1){const[a,b]=[T[i-1],T[i]];return a[0]+(b[0]-a[0])*(v-a[1])/(b[1]-a[1])}};
+  const LX=[[-9.75,0],[-9.3,80],[-8.4,248],[-6.65,505]],LY=[[43.98,0],[41.72,540]],IS={sis:[148,104,28,17],ons:[92,378,17,27],cie:[96,452,18,28]},n1=noise(8,.05);
+  make('galicia',{W,H,era:'antiga',ids:[...Object.keys(J),...Object.keys(IS)],edge:12,min:60,at:(x,y)=>{for(const k in IS){const[a,b,r,q]=IS[k];if(((x-a)/r)**2+((y-b)/q)**2+n1(x,y)*.5<1)return k}
+    const lo=inv(LX,x),la=inv(LY,y);return hit(P,lo,la)||(lo>-7.95-(la<42.2?1:0)&&!(la>42.4&&lo<-7.2)?hit(Q,lo,la):null)},
+   sea:'sis-ber sis-fis sis-mar bar-sal ons-sal ons-mur ons-cie cie-vig cie-min ons-mor fer-mar mor-vig'.replace(' fer-mar',''),
+   reg:[['costa',3,'sis ber fis mar'],['rias',5,'mur bar sal pon mor vig ons cie'.replace(' cie',' cie')],['norte',4,'fer ort viv rbd'],['centro',3,'ord com arz dez'],['serra',4,'cha lug anc cou lem'],['sur',2,'min our lim val']]})},
 mare(){
   const G={bri:['United Kingdom','Ireland','Isle of Man'],gal:['France','Belgium','Luxembourg'],ger:['Germany','Netherlands','Denmark','Czechia'],his:['Spain','Portugal','Andorra'],ita:['Italy','San Marino','Vatican'],rae:['Switzerland','Austria','Liechtenstein','Slovenia'],
    ill:['Croatia','Bosnia and Herz.','Montenegro','Albania'],pan:['Hungary','Slovakia','Serbia','Kosovo'],dac:['Romania','Moldova'],thr:['Bulgaria'],gra:['Greece','Macedonia'],sar:['Poland','Lithuania','Belarus','Latvia','Estonia','Russia'],scy:['Ukraine'],asi:['Turkey'],arm:['Georgia','Armenia','Azerbaijan'],
@@ -79,6 +82,26 @@ marte(){
     if(el(x+900,y)>.42&&b2-bd<34)return null;return b},
    sea:'ama-ely mrg-lun aon-noa hel-pro',
    reg:[['Tharsis',4,'oly alb thr lun mar'],['Borealis',2,'arc ama tem'],['Australis',4,'sol sir aon bos'],['Arabia',4,'aci mrg noa arb mer'],['Syrtis',5,'sab hel syr tyr isi uto'],['Elysium',4,'ely phl hes pro cim']]})},
+odisea(){
+  // illas e anacos de costa: [x,y,radio,grupo]; os do mesmo grupo tócanse
+  const C={had:[74,60,46,1],cim:[156,44,44,1],aqu:[62,144,44,1],eea:[176,150,36],ser:[258,72,30],les:[340,44,38],eol:[92,250,32],esc:[236,214,40,2],car:[210,296,42,2],pol:[284,306,42,2],tri:[232,378,36,2],oxi:[62,346,36],lot:[92,478,44],
+   esq:[352,142,36],ita:[346,238,31],zac:[366,322,28],pil:[442,250,42,3],mic:[520,232,42,3],esp:[474,332,44,3],cic:[462,52,46,4],tro:[554,62,46,4],lem:[474,148,28],qui:[566,158,32],del:[584,318,30],cre:[352,424,40],far:[466,464,40,5],exi:[546,474,46,5],fen:[580,400,36,5]};
+  const W=650,H=550,ids=Object.keys(C),wa=noise(41,.022,3),wb=noise(42,.022,3),n=noise(43,.035,3);
+  make('odisea',{W,H,era:'antiga',ids,edge:9,min:90,at:(x,y)=>{const u=x-10+wa(x,y)*13,v=y-12+wb(x,y)*13;let b=null,bd=9;for(const k of ids){const[a,c,r,g]=C[k],d=Math.hypot(u-a,(v-c)*1.1)/r;if(d<bd){bd=d;b=k}}
+     if(bd+n(x,y)*.3>1.12)return null;const g=C[b][3];for(const k of ids)if(k!==b&&!(g&&C[k][3]===g)){const[a,c,r]=C[k];if((Math.hypot(u-a,(v-c)*1.1)-r)-(Math.hypot(u-C[b][0],(v-C[b][1])*1.1)-C[b][2])<9)return null}return b},
+   sea:'aqu-eol cim-eea cim-ser eea-esc ser-les ser-eea les-esq les-cic eol-car eol-oxi eol-esc oxi-lot lot-tri tri-cre esq-ita esq-esc ita-pil ita-zac zac-pil zac-pol zac-cre lem-cic lem-mic lem-esq qui-tro qui-mic del-mic del-esp del-fen cre-esp cre-far'.replace(' ser-eea',''),
+   reg:[['Hades',3,'had cim aqu'],['oeste',5,'eea eol oxi lot ser les'],['sicilia',4,'esc car pol tri'],['itaca',4,'esq ita zac cre'],['grecia',3,'pil mic esp del'],['troia',3,'cic tro lem qui'],['exipto',3,'far exi fen']]})},
+oz(){
+  const W=580,H=620,F=[['mom','fla','ske','yoo','gug','loo'],['oog','her','cab','ama','mun','pip'],['yip','win','esm','esp','ojo','nim'],['ugu','thi','cam','rio','leo','cho'],['gli','bun','ute','por','mrt','jin']];
+  const O={ev:[70,30],ix:[290,26],nol:[510,30],nom:[26,170],whe:[24,320],whi:[28,470],mo:[556,170],mer:[556,320],bob:[554,470],rin:[80,592],pin:[290,596],reg:[500,592]};
+  const wa=noise(51,.02,3),wb=noise(52,.02,3),n=noise(53,.03,3),j=rng(9),P=[];F.forEach((r,y)=>r.forEach((k,x)=>P.push([k,122+x*67+(j()-.5)*22+(y%2?14:-14),128+y*91+(j()-.5)*22])));
+  make('oz',{W,H,era:'antiga',ids:[...F.flat(),...Object.keys(O)],edge:11,min:80,at:(x,y)=>{const u=x+wa(x,y)*17,v=y+wb(x,y)*17,near=L=>{let b,d=1e9;for(const[k,a,c]of L){const e=Math.hypot(u-a,v-c);if(e<d){d=e;b=k}}return b};
+     const m=Math.max(Math.abs(x-W/2)-(W/2-92),Math.abs(y-H/2)-(H/2-86))+n(x,y)*9; // dentro de Oz <0; deserto 0..30; terras de fóra >30
+     if(m<0)return near(P);if(m<24)return null;const e=Math.min(x,y,W-x,H-y);if(e<5+n(x+500,y)*4)return null;
+     const R=Object.entries(O).map(([k,[a,c]])=>[k,Math.hypot((u-a)/(a>100&&a<480?1.25:1),(v-c)/(c>100&&c<520?1.0:1))]).sort((a,b)=>a[1]-b[1]);
+     const pair=[R[0][0],R[1][0]].sort().join('-');if(R[1][1]-R[0][1]<13&&['ev-nom','bob-reg','ix-nol','pin-rin','mer-mo'].includes(pair))return null;return R[0][0]},
+   sea:'ix-ske ev-mom nol-loo whe-yip nom-oog whi-ugu mer-nim mo-pip bob-jin pin-ute rin-gli reg-mrt',
+   reg:[['Gillikin',4,F[0].join(' ')],['Winkie',4,'oog her yip win ugu thi'],['Oz',5,'cab ama esm esp cam rio'],['Munchkin',4,'mun pip ojo nim leo cho'],['Quadling',4,F[4].join(' ')],['Ev',4,'ev ix nol nom whe whi'],['Mo',4,'mo mer bob rin pin reg']]})},
 inferno(){
   const F=[['selva','porta','ignavi','caronte'],['limbo','castello','poeti','saggi'],['minosse','bufera','lussuria','francesca'],['cerbero','gola','pluto','avarizia'],['stige','ira','flegias'],['dite','furie','medusa'],['minotauro','flegetonte','arpie'],['gerione','malebolge'],['cocito']];
   // pontes entre círculos: [fila, posición 0..1]
