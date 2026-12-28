@@ -9,7 +9,7 @@ Se juega en **https://achanta.vercel.app** (Vercel publica solo lo que hay en `m
 - **Conquista total:** gana el último imperio en pie, o quien acabe un día con 2 de cada 3 territorios (los demás achantan). Cada bando tiene 3 vidas y pierde una si capturan a su general, como mucho una cada dos días; el general vuelve con 5 tropas. Sin vidas, todo lo suyo pasa a quien lo capturó y sigue como pirata.
 - **Cuentas:** tropas +2 si está el general y +4 si hay defensa. El mayor gana y pierde lo que sumaba el segundo; los extras paran golpes, pero no son tropas. Caben 15 tropas por territorio.
 - **Épocas:** antigua (solo vecinos), moderna (un avión al día: llega la mitad) y futura (un rayo al día: quema la mitad, 5 como mucho).
-- **Mapas:** Mundo (27), Mundo 42, Hiboria (42), El Sueño, Gulliver, Pangea, El cuerpo, Galicia, Roma, Odisea, Oz (42), Marte e Infierno. En los de 42 basta alrededor de la mitad para ganar. En Hiboria, El Sueño, Gulliver, Pangea y El cuerpo cada jugador lleva un pueblo distinto, todos con la misma fuerza. Las épocas solo se eligen en los mapamundis. Por mar se pasa solo por las rutas de puntos.
+- **Mapas:** Mundo (27), Mundo 42, España (50 provincias), Francia (22 regiones de antes de 2016), Europa (34), EE. UU. (42), Hiboria (42), El Sueño, Gulliver, Pangea, El cuerpo, Galicia, Roma, Odisea, Oz (42), Marte e Infierno. En los de 42 basta alrededor de la mitad para ganar, y en España con el 42 %. En Hiboria, El Sueño, Gulliver, Pangea y El cuerpo cada jugador lleva un pueblo distinto, todos con la misma fuerza. Las épocas se eligen en los mapamundis, España, Francia, Europa y EE. UU. Por mar se pasa solo por las rutas de puntos.
 - **Partida rápida:** gana quien acabe un día en la meta de territorios o cumpla su carta; 10 días como mucho.
 - Se puede empezar **juntos** (3 territorios y aldeas neutrales) o **repartidos** (se sortea todo el mapa).
 
@@ -35,6 +35,6 @@ Proyecto de Supabase `xogos`, ya montado:
 - Edge Function `achanta` (`supabase/functions/achanta/`): crea las salas, guarda cartas y órdenes en secreto y resuelve cada día.
 - Las salas sin movimiento en 21 días se borran solas.
 
-Mapas: Natural Earth (dominio público) y municipios de es-atlas (datos del IGN). Los de la Odisea, Oz, Marte e Infierno son dibujos propios; Homero, Dante, Swift y los libros de Oz de L. Frank Baum son de dominio público. Los de Robert E. Howard (m. 1936) y H. P. Lovecraft (m. 1937) lo son en España; en otros países conviene comprobarlo. No se usa el nombre de Conan, que es marca. Tipografía: Jersey 10 (licencia OFL).
+Mapas: Natural Earth (dominio público) y municipios y provincias de es-atlas (datos del IGN), estados de us-atlas (Census Bureau) y regiones de france-geojson (IGN e INSEE). Los de la Odisea, Oz, Marte e Infierno son dibujos propios; Homero, Dante, Swift y los libros de Oz de L. Frank Baum son de dominio público. Los de Robert E. Howard (m. 1936) y H. P. Lovecraft (m. 1937) lo son en España; en otros países conviene comprobarlo. No se usa el nombre de Conan, que es marca. Tipografía: Jersey 10 (licencia OFL).
 
 by ancho

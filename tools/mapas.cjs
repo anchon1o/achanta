@@ -1,5 +1,5 @@
 /* Xera os mapas de Galicia, Mediterráneo, Marte e Inferno en src/mapas/.
-   Uso (nunha carpeta con `npm i world-atlas es-atlas topojson-client simplex-noise@4`): node mapas.cjs <repo> [mapa] */
+   Uso (nunha carpeta con `npm i world-atlas es-atlas us-atlas topojson-client simplex-noise@4` e france.geojson, de github.com/gregoiredavid/france-geojson: regions-avant-redecoupage-2015.geojson): node mapas.cjs <repo> [mapa] */
 const fs=require('fs'),path=require('path'),topo=require(path.resolve('node_modules/topojson-client'));
 const {createNoise2D}=require(path.resolve('node_modules/simplex-noise'));
 const [,,R,ONLY]=process.argv;
@@ -22,13 +22,14 @@ function make(name,d){const{W,H}=d,ids=d.ids,I=Object.fromEntries(ids.map((k,i)=
   // centro: o punto máis metido na terra, contando que a ficha é máis ancha que alta
   const cen=ids.map((id,t)=>{if(d.cen?.[id])return d.cen[id];let b=[0,0],bs=-1;let mx=0,my=0,c=0;for(let i=0;i<g.length;i++)if(g[i]===t){mx+=i%W;my+=i/W|0;c++}if(!c)throw Error('baleiro '+id);mx/=c;my/=c;
     for(let y=2;y<H;y+=2)for(let x=2;x<W;x+=2){if(g[y*W+x]!==t)continue;let r=0;for(;r<34;r+=2){let ok=true;for(let a=0;a<12&&ok;a++){const X=Math.round(x+Math.cos(a*Math.PI/6)*r*1.15),Y=Math.round(y+Math.sin(a*Math.PI/6)*r);if(X<0||Y<0||X>=W||Y>=H||g[Y*W+X]!==t)ok=false}if(!ok)break}const s=r-Math.hypot(x-mx,y-my)*.12;if(s>bs){bs=s;b=[x,y]}}return b});
+  d.sea=d.sea.split(' ').filter(e=>e&&!land.includes(e)&&!land.includes(e.split('-').reverse().join('-'))).join(' ');
   const A=ids.map(()=>new Set());[...land,...d.sea.split(' ').filter(Boolean)].forEach(e=>{const[a,b]=e.split('-').map(k=>I[k]);if(a==null||b==null)throw Error(e);A[a].add(b);A[b].add(a)});
   fs.writeFileSync(name+'.ppm',Buffer.concat([Buffer.from(`P6 ${W} ${H} 255\n`),Buffer.from(g.flatMap((v,i)=>{const c=cen.some(c=>Math.abs(c[0]-i%W)<4&&Math.abs(c[1]-(i/W|0))<4);return c?[0,0,0]:v==-1?[30,70,100]:v==-2?[70,80,80]:[80+v*67%170,80+v*113%170,80+v*41%170]}))]));
   // cartas: 8 rutas de 6 territorios seguidos, repartidas polo mapa
   const r=rng(5),use=ids.map(()=>0),obj={},dist=s=>{const D=ids.map(()=>99);D[s]=0;const q=[s];for(const a of q)for(const b of A[a])if(D[b]==99){D[b]=D[a]+1;q.push(b)}return D};if(dist(0).includes(99)){console.log('ILLADOS',name,ids.filter((_,i)=>dist(0)[i]==99).join(' '));return}
   for(let c=0;c<8;c++){let best=null,bs=1e9;for(let q=0;q<4000;q++){const p=[Math.floor(r()*ids.length)];while(p.length<6){const n=[...A[p.at(-1)]].filter(u=>!p.includes(u));if(!n.length)break;p.push(n[Math.floor(r()*n.length)])}if(p.length<6)continue;const s=p.reduce((a,t)=>a+use[t]**2*3+use[t],0)-dist(p[0])[p[5]]*2+Math.abs(p.reduce((a,t)=>a+A[t].size,0)-6*A.reduce((a,x)=>a+x.size,0)/ids.length)*.8;const k=ids[p[0]]+'-'+ids[p[5]];if(s<bs&&!obj[k]&&!obj[ids[p[5]]+'-'+ids[p[0]]]){bs=s;best=p}}best.forEach(t=>use[t]++);obj[ids[best[0]]+'-'+ids[best[5]]]=best.map(t=>ids[t]).join(' ')}
   let rle='',p=0;while(p<g.length){let n=1;while(g[p+n]===g[p])n++;rle+=(g[p]==-1?'.':g[p]==-2?'_':String.fromCharCode(g[p]<26?97+g[p]:65+g[p]-26))+(n>1?n:'');p+=n}
-  const out={era:d.era,ids,reg:d.reg.map(([k,v,t])=>({k,v,t})),sea:d.sea,land:land.join(' '),obj,starts:SA[name]||ids.join(' '),...(d.wrap?{wrap:d.wrap}:{}),W,H,cen,rle};
+  const out={era:d.era,ids,reg:d.reg.map(([k,v,t])=>({k,v,t})),sea:d.sea,land:land.join(' '),obj,starts:SA[name]||ids.join(' '),...(d.wrap?{wrap:d.wrap}:{}),W,H,cen,...(d.det?{det:d.det,eyes:d.eyes}:{}),rle};
   const all=d.reg.flatMap(x=>x[2].split(' '));if(all.length!==ids.length||new Set(all).size!==ids.length)throw Error('zonas '+ids.filter(k=>!all.includes(k)));
   fs.writeFileSync(R+'/src/mapas/'+name+'.json',JSON.stringify(out));
   const a=ids.map((k,i)=>k+':'+A[i].size+'/'+g.filter(v=>v===i).length);console.log(name,ids.length,'rle',rle.length,'febles',weak.join(' '));console.log(a.join(' '));
@@ -141,16 +142,89 @@ panxea(){
   const W=600,H=620,C={};for(const k in P)C[k]=[P[k][0]*6+16,P[k][1]*6.2+16,53,1];C.chn=[540,196,30,2];C.chs=[528,268,30,3];C.cim=[460,268,26,4,1.4];
   blobs('panxea',{W,H,C,seed:97,era:'antiga',warp:15,gap:11,sea:'chn-kaz chn-chs chs-cim cim-ara cim-ura chs-ind',
    reg:[['Laurasia',5,'ala lau gro apa cor ava mex'],['paleste',4,'bal sib ura kaz ibe'],['Tetis',2,'chn chs cim'],['pgon',5,'sah ama ori ara con bra and mad'],['psur',5,'pat kar ind ant ros aus zel']]})},
+/* Países por dentro. inv: escala por tramos; P: anacos con dono; Q: o resto do mundo, só decorado */
+espana(){
+  const e=JSON.parse(fs.readFileSync('node_modules/es-atlas/es/provinces.json')),K={'02':'alb','03':'ali','04':'alm','05':'avi','06':'bad','07':'bal','08':'bcn','09':'bur','10':'cac','11':'cad','12':'cas','13':'crl','14':'cor','15':'crn','16':'cue','17':'gir','18':'gra','19':'gua','20':'gip','21':'hue','22':'hca','23':'jae','24':'leo','25':'lle','26':'rio','27':'lug','28':'mad','29':'mal','30':'mur','31':'nav','32':'our','33':'ast','34':'pal','35':'lpa','36':'pon','37':'sal','38':'tfe','39':'can','40':'seg','41':'sev','42':'sor','43':'tar','44':'ter','45':'tol','46':'val','47':'vld','48':'biz','49':'zam','50':'zar','01':'ala'};
+  const P=polys(topo.feature(e,e.objects.provinces).features.filter(f=>K[String(f.id)]),f=>K[String(f.id)]),Q=polys(WA('10m').filter(f=>/^(Portugal|France|Andorra|Morocco|Algeria)$/.test(f.properties.name)),()=>'_');
+  const W=780,H=735,kx=52,ky=68.5,x0=-9.9,y0=44.25;
+  make('espana',{W,H,era:'antiga',ids:Object.values(K).sort(),edge:7,min:40,at:(x,y)=>{if(x<250&&y>584){return y>590&&x<244?hit(P,-18.35+(x-6)/46,29.5-(y-594)/52):null} // as Canarias, nun recadro
+     const lo=x0+x/kx,la=y0-y/ky;return hit(P,lo,la)||hit(Q,lo,la)},
+   sea:'bal-bcn bal-val bal-ali lpa-tfe tfe-hue lpa-cad',
+   reg:[['enor',4,'crn lug our pon ast can'],['evas',3,'biz gip ala nav rio'],['eara',5,'hca zar ter lle gir bcn tar'],['ecyl',6,'leo zam sal avi seg sor bur pal vld'],['ecen',5,'mad gua cue tol crl alb cac bad'],['elev',4,'cas val ali mur bal'],['eand',5,'hue sev cad cor mal gra jae alm'],['ecan',1,'lpa tfe']]})},
+francia(){
+  const K={'11':'idf','21':'cha','22':'pic','23':'hno','24':'cen','25':'bno','26':'bou','31':'npc','41':'lor','42':'als','43':'frc','52':'pdl','53':'bre','54':'poi','72':'aqu','73':'mid','74':'lim','82':'rho','83':'auv','91':'lan','93':'pac','94':'crs'};
+  const P=polys(JSON.parse(fs.readFileSync('france.geojson')).features.filter(f=>K[f.properties.code]),f=>K[f.properties.code]),Q=polys(WA('10m').filter(f=>/^(Spain|Italy|Switzerland|Germany|Belgium|Luxembourg|Netherlands|United Kingdom|Andorra|Monaco)$/.test(f.properties.name)),()=>'_');
+  const W=600,H=600,kx=40,ky=58,x0=-5.1,y0=51.35;
+  make('francia',{W,H,era:'antiga',ids:Object.values(K),edge:8,min:40,at:(x,y)=>{const lo=x0+x/kx,la=y0-y/ky;return hit(P,lo,la)||hit(Q,lo,la)},sea:'crs-pac crs-lan bno-npc',
+   reg:[['fnor',3,'npc pic hno bno idf'],['fest',3,'cha lor als frc bou'],['foes',2,'bre pdl cen poi'],['fsuo',2,'aqu lim mid'],['fsue',3,'auv rho pac lan crs']]})},
+europa(){
+  const G={isl:['Iceland'],irl:['Ireland'],gbr:['United Kingdom','Isle of Man'],por:['Portugal'],esp:['Spain','Andorra'],fra:['France','Monaco'],ben:['Belgium','Netherlands','Luxembourg'],ale:['Germany'],din:['Denmark'],nor:['Norway'],sue:['Sweden'],fin:['Finland','Åland'],est:['Estonia'],let:['Latvia'],lit:['Lithuania'],pol:['Poland'],che:['Czechia'],esv:['Slovakia'],aus:['Austria'],sui:['Switzerland','Liechtenstein'],ita:['Italy','San Marino','Vatican','Malta'],hun:['Hungary'],adr:['Croatia','Slovenia','Bosnia and Herz.'],bak:['Serbia','Kosovo','Montenegro','Macedonia','Albania'],gre:['Greece'],bul:['Bulgaria'],rum:['Romania'],mol:['Moldova'],ucr:['Ukraine'],bie:['Belarus'],rus:['Russia'],tur:['Turkey'],cau:['Georgia','Armenia','Azerbaijan'],chi:['Cyprus','N. Cyprus']};
+  const by={};for(const k in G)G[k].forEach(n=>by[n]=k);const all=WA('50m').filter(f=>f.geometry),P=polys(all.filter(f=>by[f.properties.name]),f=>by[f.properties.name]).filter(q=>q.b[2]-q.b[0]<200||q.v!='rus'),Q=polys(all.filter(f=>!by[f.properties.name]),()=>'_');
+  // Rusia cruza o meridiano 180: refaise coas lonxitudes seguidas
+  for(const q of polys(all.filter(f=>f.properties.name=='Russia'),()=>'rus').filter(q=>q.b[2]-q.b[0]>=200)){const p=q.p.map(r=>r.map(([a,b])=>[a<0?a+360:a,b])),X=p[0].map(a=>a[0]),Y=p[0].map(a=>a[1]);P.push({v:'rus',p,b:[Math.min(...X),Math.min(...Y),Math.max(...X),Math.max(...Y)]})}
+  const W=780,H=680,inv=(T,v)=>{for(let i=1;i<T.length;i++)if(v<=T[i][1]||i==T.length-1){const[a,b]=[T[i-1],T[i]];return a[0]+(b[0]-a[0])*(v-a[1])/(b[1]-a[1])}};
+  const LX=[[-25,0],[-11,80],[30,600],[50,780]],LY=[[71.5,0],[60,140],[34.3,680]];
+  make('europa',{W,H,era:'moderna',ids:Object.keys(G),edge:6,min:40,at:(x,y)=>{const lo=inv(LX,x),la=inv(LY,y);let k=hit(P,lo,la);if(k=='rus'&&lo>32.4&&lo<36.7&&la<46.3&&la>44.2)k='ucr';return k||hit(Q,lo,la)},
+   sea:'isl-nor isl-gbr irl-gbr gbr-fra gbr-ben gbr-nor din-sue din-nor ita-gre ita-bak gre-tur fin-est sue-let chi-tur chi-gre esp-ita',
+   reg:[['eunor',5,'isl nor sue fin din'],['eubal',2,'est let lit'],['euoes',4,'irl gbr fra ben'],['eusur',3,'por esp ita sui'],['eucen',5,'ale pol che esv aus hun'],['eubak',4,'adr bak gre bul rum'],['eules',5,'mol ucr bie rus'],['euasi',2,'tur cau chi']]})},
+eeuu(){
+  const G={wa:'Washington',or:'Oregon',ca:'California',nv:'Nevada',id:'Idaho',mt:'Montana',wy:'Wyoming',ut:'Utah',az:'Arizona',co:'Colorado',nm:'New Mexico',nd:'North Dakota',sd:'South Dakota',ne:'Nebraska',ks:'Kansas',ok:'Oklahoma',tx:'Texas',mn:'Minnesota',ia:'Iowa',mo:'Missouri',ar:'Arkansas',la:'Louisiana',wi:'Wisconsin',il:'Illinois',mi:'Michigan',in:'Indiana',oh:'Ohio',ky:'Kentucky',tn:'Tennessee',ms:'Mississippi',al:'Alabama',ga:'Georgia',fl:'Florida',sc:'South Carolina',nc:'North Carolina',va:'Virginia',wv:'West Virginia',pa:'Pennsylvania',ny:'New York',me:'Maine'};
+  const by={};for(const k in G)by[G[k]]=k;['Vermont','New Hampshire','Massachusetts','Connecticut','Rhode Island'].forEach(n=>by[n]='nen');['New Jersey','Delaware','Maryland','District of Columbia'].forEach(n=>by[n]='del');
+  const u=JSON.parse(fs.readFileSync('node_modules/us-atlas/states-10m.json')),P=polys(topo.feature(u,u.objects.states).features.filter(f=>by[f.properties.name]),f=>by[f.properties.name]),Q=polys(WA('50m').filter(f=>/^(Canada|Mexico|Cuba|Bahamas)$/.test(f.properties.name)),()=>'_');
+  const W=860,H=520,inv=(T,v)=>{for(let i=1;i<T.length;i++)if(v<=T[i][1]||i==T.length-1){const[a,b]=[T[i-1],T[i]];return a[0]+(b[0]-a[0])*(v-a[1])/(b[1]-a[1])}},LX=[[-126,0],[-92,430],[-66,860]],LY=[[50.2,0],[24.2,520]];
+  make('eeuu',{W,H,era:'moderna',ids:[...Object.keys(G),'nen','del'],edge:7,min:40,at:(x,y)=>{const lo=inv(LX,x),la=inv(LY,y),k=hit(P,lo,la);return k||hit(Q,lo,la)},sea:'mi-wi',
+   reg:[['uoes',4,'wa or ca nv id'],['umon',5,'mt wy ut az co nm'],['ucha',5,'nd sd ne ks ok tx'],['ulag',5,'mn ia mo wi il mi in oh'],['usur',6,'ar la ms al tn ky ga fl sc nc'],['uatl',4,'va wv pa ny me nen del']]})},
 corpo(){
-  // silueta: cada peza é unha elipse [x,y,rx,ry]; tócanse as que se solapan
-  const E={cer:[250,48,50,34],cbl:[294,82,30,24],oll:[216,88,34,24],lin:[238,122,34,17],gor:[250,158,24,22],hod:[150,196,42,30],hoi:[350,196,42,30],pud:[202,238,38,50],pui:[298,232,34,42],cor:[272,274,32,29],col:[250,204,26,28],
-   fig:[204,308,44,28],est:[290,322,38,28],rid:[190,352,28,28],rie:[308,364,30,26],del:[248,360,40,30],gro:[250,404,60,24],vex:[250,440,34,22],
-   brd:[116,256,30,44],bri:[384,256,30,44],mad:[92,346,32,48],mai:[408,346,32,48],cxd:[206,496,36,48],cxi:[296,496,36,48],xed:[200,580,30,44],xei:[302,580,30,44],ped:[182,650,44,28],pei:[320,650,44,28]};
-  const W=500,H=690,ids=Object.keys(E),wa=noise(111,.025,3),wb=noise(112,.025,3);
-  make('corpo',{W,H,era:'antiga',ids,edge:7,min:60,at:(x,y)=>{const u=x+wa(x,y)*8,v=y+wb(x,y)*8;let b=null,bd=9;for(const k of ids){const[a,c,r,q]=E[k],d=Math.hypot((u-a)/r,(v-c)/q);if(d<bd){bd=d;b=k}}if(bd>1.16)return null;
-     if(y>470&&Math.abs(x-251)<6)return null;return b},
-   sea:'cor-mad cor-mai cor-cer cor-ped cor-pei cor-rid',
-   reg:[['ccab',3,'cer cbl oll lin gor'],['cpei',4,'pud pui cor col'],['cbra',4,'hod hoi brd bri mad mai'],['cbar',5,'fig est rid rie del gro vex'],['cper',4,'cxd cxi xed xei ped pei']]})},
+  // lámina de anatomía: silueta de carne ('_') e, dentro, cada órgano coa súa forma. As conexións son vasos sanguíneos.
+  const W=700,H=940,Mx=x=>700-x;
+  const cr=(P,cl=true,n=8)=>{const o=[],N=P.length;for(let i=0;i<(cl?N:N-1);i++){const g=k=>cl?P[(k+N)%N]:P[Math.max(0,Math.min(N-1,k))],[a,b,c,d]=[g(i-1),g(i),g(i+1),g(i+2)];for(let k=0;k<n;k++){const t=k/n,f=j=>.5*(2*b[j]+(c[j]-a[j])*t+(2*a[j]-5*b[j]+4*c[j]-d[j])*t*t+(3*b[j]-a[j]-3*c[j]+d[j])*t**3);o.push([f(0),f(1)])}}if(!cl)o.push(P[N-1]);return o};
+  const flip=P=>P.map(([x,...r])=>[Mx(x),...r]);
+  const poly=P=>{const R=cr(P);return(x,y)=>inR(R,x,y)},circ=L=>(x,y)=>L.some(([a,b,r])=>(x-a)**2+(y-b)**2<r*r);
+  const cap=(L)=>(x,y)=>L.some(([a,b,r,c,d,q])=>{const t=Math.max(0,Math.min(1,((x-a)*(c-a)+(y-b)*(d-b))/((c-a)**2+(d-b)**2)));return Math.hypot(x-a-(c-a)*t,y-b-(d-b)*t)<r+(q-r)*t}),any=(...f)=>(x,y)=>f.some(g=>g(x,y));
+  const chain=(P,r,st)=>{const C=cr(P,false,16),o=[];let d=st;for(let i=1;i<C.length;i++){d+=Math.hypot(C[i][0]-C[i-1][0],C[i][1]-C[i-1][1]);if(d>=st){d=0;o.push([...C[i],r])}}return o};
+  const cerD=[[318,26,17],[298,38,17],[284,56,16],[280,74,14],[300,64,24],[322,48,24],[330,72,17],[312,82,14],[296,82,13],[334,30,14]];
+  const colon=chain([[276,600],[266,572],[264,540],[276,518],[310,514],[350,522],[392,514],[426,516],[438,540],[436,572],[424,596],[398,606],[378,622]],17,19);
+  const brd=[[172,262,29,134,344,25],[132,340,25,98,432,18]],man=[[84,462,23,78,476,21],[72,482,8,50,520,7],[80,488,8,68,532,7],[90,488,8,86,532,7],[100,482,8,103,522,6],[100,458,8,122,486,6]];
+  const cxd=[[282,692,43,258,768,31]],xed=[[256,790,29,250,812,26],[250,812,27,240,858,17]].map(l=>l.map((v,i)=>i==1||i==4?v-4:v)),ped=[[238,858,17,214,862,14],[196,850,9,190,862,8],[206,866,8,204,872,7],[218,868,7,217,873,6],[229,868,6,229,872,6],[239,868,6,240,871,5]].map(l=>l.map((v,i)=>i==1||i==4?v+2:v));
+  const mir=L=>L.map(([a,b,r,c,d,q])=>[Mx(a),b,r,Mx(c),d,q]);
+  const lungD=[[318,214],[332,234],[338,264],[334,300],[326,330],[318,352],[286,350],[252,360],[232,350],[230,310],[238,270],[256,236],[288,212]];
+  const lungE=[[382,214],[368,234],[364,258],[372,274],[400,288],[414,312],[414,338],[424,354],[452,360],[470,350],[470,310],[462,270],[444,236],[412,212]];
+  const O=[
+   ['oll',any(circ([[318,112,20],[382,112,20]]),cap([[318,110,9,382,110,9]]))],
+   ['boc',poly([[312,152],[330,143],[343,146],[350,149],[357,146],[370,143],[388,152],[372,166],[350,171],[328,166]])],
+   ['ced',circ(cerD)],['cee',circ(flip(cerD))],
+   ['gor',any(cap([[350,186,17,350,222,13],[350,222,12,350,250,11],[350,248,9,334,262,8],[350,248,9,366,262,8]]),poly([[326,184],[350,176],[374,184],[368,204],[350,210],[332,204]]))],
+   ['cor',any(poly([[340,286],[356,276],[374,284],[394,290],[408,308],[406,332],[390,354],[372,364],[354,350],[338,326],[334,304]]),cap([[352,284,7,350,268,7],[372,286,8,378,272,6]]))],
+   ['pud',poly(lungD)],['pui',poly(lungE)],
+   ['fig',poly([[222,386],[252,372],[300,368],[346,374],[384,378],[372,392],[344,406],[312,428],[276,446],[238,446],[220,424]])],
+   ['est',any(poly([[404,382],[424,370],[448,378],[460,402],[452,430],[428,450],[396,458],[368,452],[362,438],[380,430],[402,426],[412,410]]),cap([[398,368,7,408,388,9]]))],
+   ['baz',poly([[476,384],[494,378],[506,396],[504,424],[490,444],[474,436],[470,414],[474,400]])],
+   ['pan',any(poly([[284,462],[304,452],[326,458],[356,470],[396,472],[436,462],[462,460],[466,470],[440,482],[396,492],[350,492],[322,494],[300,498],[284,484]]))],
+   ['rid',poly([[218,466],[238,458],[254,470],[252,486],[244,496],[252,508],[250,526],[232,534],[214,522],[207,494]])],
+   ['rie',poly(flip([[218,466],[238,458],[254,470],[252,486],[244,496],[252,508],[250,526],[232,534],[214,522],[207,494]]))],
+   ['del',circ([[304,552,20],[330,550,20],[356,552,20],[382,550,20],[402,556,17],[298,576,16],[318,580,20],[346,582,22],[374,578,20],[398,576,16],[334,560,20],[366,562,20]])],
+   ['gro',circ(colon)],
+   ['vex',poly([[318,622],[338,614],[358,622],[366,642],[354,662],[340,670],[326,662],[314,642]])],
+   ['hod',poly([[222,232],[196,224],[166,232],[148,254],[152,276],[176,288],[204,284],[222,266]])],['hoi',poly(flip([[222,232],[196,224],[166,232],[148,254],[152,276],[176,288],[204,284],[222,266]]))],
+   ['mad',cap(man)],['mai',cap(mir(man))],['brd',cap(brd)],['bri',cap(mir(brd))],
+   ['ped',cap(ped)],['pei',cap(mir(ped))],['xed',cap(xed)],['xei',cap(mir(xed))],['cxd',cap(cxd)],['cxi',cap(mir(cxd))]];
+  const fat=(L,k)=>L.map(([a,b,r,c,d,q])=>[a,b,r+k,c,d,q+k]),half=any(cap(fat([...brd,...man],8)),cap(fat([...cxd,...xed,...ped],8)));
+  const torso=poly([[350,206],[300,212],[240,210],[180,214],[146,232],[150,280],[196,300],[206,350],[202,420],[196,490],[204,560],[222,620],[236,680],[300,712],[350,690],[400,712],[464,680],[478,620],[496,560],[504,490],[516,420],[508,350],[504,300],[550,280],[554,232],[520,214],[460,210],[400,212]]);
+  const head=any((x,y)=>((x-350)/86)**2+((y-88)/84)**2<1,cap([[350,150,58,350,164,40],[350,170,38,350,230,46],[262,104,12,264,118,10],[438,104,12,436,118,10]]));
+  const ids=O.map(o=>o[0]),pt=(...v)=>{const o=[];for(let i=0;i<v.length;i+=2)o.push([v[i],v[i+1]]);return cr(o,false,6).map(p=>p.map(Math.round))},m2=L=>[...L,...L.map(flip)];
+  // liñas de dentro de cada órgano: [cor, grosor, puntos]
+  const bf=[pt(290,46,300,40,312,46,322,40),pt(282,64,294,58,304,66,318,60,332,66),pt(288,80,300,74,312,80,326,76,336,84),pt(318,28,326,34,338,30),pt(300,52,306,58,316,54)],arm=[pt(180,262,170,290,152,322),pt(158,266,148,300,136,330),pt(124,356,112,390,102,424)],leg=[pt(292,690,284,720,268,752),pt(268,694,262,724,254,754)],shin=[pt(262,776,256,790,246,796),pt(250,806,246,826,240,846)],hn=[pt(74,474,82,480,94,474)];
+  const det={ced:bf,cee:bf.map(flip),boc:[pt(314,153,334,156,350,158,366,156,386,153)],gor:[194,204,214,224,234].map(y=>pt(340,y,350,y+2,360,y)),
+   pud:[pt(334,262,318,276,300,292,282,318),pt(318,276,300,270,284,256),pt(300,292,274,292,254,286),pt(238,300,262,310,290,330,320,334)],pui:[pt(366,262,388,268,412,284,430,312),pt(400,274,418,264,430,248),pt(412,284,436,288,452,298),pt(420,346,436,320,450,290,462,280)],
+   cor:[pt(346,300,360,312,368,332,372,356),pt(360,312,380,310,398,318),pt(366,326,382,332,392,344)],fig:[pt(334,374,326,392,310,424),pt(236,392,262,384,300,380)],est:[pt(422,384,440,396,440,420,420,438,390,446),pt(414,390,428,402,426,420,408,434)],baz:[pt(480,400,488,410,482,426)],
+   pan:[pt(296,476,326,472,360,482,400,482,444,472)],rid:[pt(248,482,236,484,226,476),pt(246,496,232,496,222,496),pt(248,510,236,510,228,518)],rie:[pt(452,482,464,484,474,476),pt(454,496,468,496,478,496),pt(452,510,464,510,472,518)],
+   del:[pt(294,546,310,560,330,546,350,560,372,546,392,560,408,550),pt(292,568,312,578,330,566,350,580,370,568,390,580,406,570),pt(312,590,330,586,346,596,364,586,382,590)],
+   gro:colon.map((c,i)=>{const n=colon[i+1];if(!n)return null;const x=(c[0]+n[0])/2,y=(c[1]+n[1])/2,l=Math.hypot(n[0]-c[0],n[1]-c[1]),u=-(n[1]-c[1])/l*9,v=(n[0]-c[0])/l*9;return[[Math.round(x-u),Math.round(y-v)],[Math.round(x+u),Math.round(y+v)]]}).filter(Boolean),
+   vex:[pt(326,640,340,648,354,640)],hod:[pt(214,244,190,256,172,278),pt(196,236,172,250,160,268)],hoi:[pt(214,244,190,256,172,278),pt(196,236,172,250,160,268)].map(flip),brd:arm,bri:arm.map(flip),cxd:leg,cxi:leg.map(flip),xed:shin,xei:shin.map(flip),mad:hn,mai:hn.map(flip)};
+  const n=noise(5,.06,2);
+  make('corpo',{W,H,era:'antiga',ids,edge:4,min:40,det,eyes:[[318,112],[382,112]],cen:{oll:[350,110],boc:[350,158],gor:[350,214],cor:[370,322],pan:[352,480],gro:[266,556],del:[350,566],est:[434,420],pud:[284,310],pui:[444,312]},at:(x,y)=>{for(const[k,f]of O)if(f(x,y))return k;const e=n(x,y)*1.5;return torso(x+e,y)||head(x+e,y)||half(x+e,y)||half(Mx(x)+e,y)?'_':null},
+   sea:'ced-cee ced-oll cee-oll oll-boc boc-gor gor-pud gor-pui gor-cor pud-cor pui-cor pud-hod pui-hoi hod-brd hoi-bri brd-mad bri-mai pud-fig cor-fig cor-est pui-est fig-est est-baz fig-pan est-pan fig-rid baz-rie pan-gro rid-gro rie-gro gro-del gro-vex del-vex rid-cxd rie-cxi vex-cxd vex-cxi cxd-xed cxi-xei xed-ped xei-pei',
+   reg:[['ccab',3,'ced cee oll boc'],['cpei',3,'gor pud pui cor'],['cdix',5,'fig est baz pan gro del'],['cren',2,'rid rie vex'],['cbra',4,'hod hoi brd bri mad mai'],['cper',4,'cxd cxi xed xei ped pei']]})},
 mundo42(){
   const G={gro:['Greenland'],mex:['Mexico'],car:['Guatemala','Belize','Honduras','El Salvador','Nicaragua','Costa Rica','Panama','Cuba','Jamaica','Haiti','Dominican Rep.','Puerto Rico','Bahamas'],
   ori:['Colombia','Venezuela','Ecuador','Guyana','Suriname'],and:['Peru','Bolivia'],pat:['Argentina','Chile','Uruguay','Falkland Is.'],pan:['Paraguay'],
