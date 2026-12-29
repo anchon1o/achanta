@@ -60,6 +60,7 @@ canvas{display:block;touch-action:none;position:absolute;inset:0}
 @keyframes pop{50%{transform:scale(1.15)}}
 #slots{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px;padding:4px 8px;flex:none}
 #slots button{height:52px;padding:3px;display:grid;grid-template-rows:24px 1fr;font-size:17px;justify-items:center;background:var(--b);color:#fff;box-shadow:inset 0 -3px #0004,0 0 0 3px var(--ink);white-space:nowrap;overflow:hidden;text-shadow:1px 1px 0 #1a1526,-1px 0 0 #1a1526,0 -1px 0 #1a1526}
+#slots button:disabled{opacity:.32}.seg.tg button{font-size:19px;padding:7px 2px}
 #slots button.on{box-shadow:inset 0 -3px #0004,0 0 0 3px var(--gold)}
 #slots span{max-width:100%;overflow:hidden;text-overflow:ellipsis}
 #slots svg{width:20px;height:20px}
@@ -74,7 +75,7 @@ canvas{display:block;touch-action:none;position:absolute;inset:0}
 #pl{--n:3!important}#pl div{padding:0 4px;gap:3px}#pl span{font-size:16px}}
 @media(min-width:900px) and (min-height:560px){#pl{gap:8px}#reg{gap:6px;padding-block:14px}#reg.nb{flex-wrap:wrap}#reg button{min-height:42px}#act{padding-top:14px}#act ul{height:220px}}
 @media(max-height:430px){.dlg>div:has(.card){max-width:600px}.dlg .card{width:100%;grid-template-columns:300px 1fr;margin:6px 0;padding:10px;gap:6px 14px;align-items:center}.dlg .card img{grid-column:1;grid-row:1/5}.dlg .card h2{font-size:28px}.dlg .card ul{font-size:19px}.dlg .card p{font-size:18px}.dlg .card .s{font-size:16px}header{height:40px}#slots button{height:44px}#act p{white-space:nowrap}#act .r button{min-height:46px}.box{font-size:18px;gap:6px;padding:10px 14px}.dlg>div{max-width:620px;gap:8px}.logo{font-size:64px}.sub{margin:8px 0 0}.by{display:none}}
-@media(max-height:760px) and (orientation:portrait){.dlg>div:has(.maps),.dlg>div:has(.pickm){gap:8px}.maps img{height:46px}.maps svg{height:34px;width:34px;margin:6px}.dlg>div:has(.pickm) .seg [data-c=modo] small,.dlg>div:has(.pickm) .seg [data-c=ini] small,.dlg>div:has(.pickm) .seg [data-c=sorte] small{display:none}.dlg>div:has(.maps) .mh{font-size:28px}}
+@media(max-height:760px) and (orientation:portrait){.dlg>div:has(.maps){gap:8px}.dlg>div:has(.pickm){gap:6px}.seg.tg button{padding:4px 2px}.maps img{height:46px}.maps svg{height:34px;width:34px;margin:6px}.dlg>div:has(.pickm) .seg [data-c=modo] small,.dlg>div:has(.pickm) .seg [data-c=ini] small,.dlg>div:has(.pickm) .seg [data-c=sorte] small{display:none}.dlg>div:has(.maps) .mh{font-size:28px}}
 @media(max-height:570px) and (orientation:portrait){#act{height:96px;gap:4px;padding-bottom:6px}#act .r button{min-height:46px}#slots button{height:46px}}
 </style>
 <div id="reg"></div><div id="slots"></div><div id="act"></div>
@@ -126,8 +127,9 @@ let OBJN=6;
 const objHas=(s,p)=>OBJ[s.obj[p]].filter(t=>s.own[t]===p).length;
 function deal(s){let best=null,bs=99; // reparto justo: cada quien empieza con 1 de sus 6, o lo más cerca posible
   for(let q=0;q<600&&bs;q++){s.obj=Object.keys(OBJ).sort(()=>Math.random()-.5).slice(0,s.np);const d=s.obj.reduce((a,_,p)=>a+Math.abs(objHas(s,p)-1)**2,0);if(d<bs){bs=d;best=s.obj}}s.obj=best}
-function newGame(np=4,modo='rapida',ini='xuntos',mapa='mundo',era,dados){useMap(mapa);if(!ERAS.includes(era))era=MP.era;
-  const s={np,modo,map:MID,era,dice:dados?seed():0,pob:[0,1,2,3,4,5].sort(()=>Math.random()-.5).slice(0,np),sp:Array(np).fill(0),goal:modo==='total'?99:goalOf(modo,np),days:MAXD[modo],out:Array(np).fill(0),done:Array(np).fill(0),life:Array(np).fill(LIVES),day:1,own:Array(NT).fill(-1),n:T.map(()=>1+rnd(2)),dig:Array(NT).fill(0),gen:[],caps:Array(np).fill(0)};
+/* Regras a proba (R): half = o día vai en dúas metades de 2 ordes (s.mom di cal toca: 0 ou 2); nowall = sen muralla; cardwin = en conquista total a carta completa tamén gaña */
+function newGame(np=4,modo='rapida',ini='xuntos',mapa='mundo',era,dados,R={}){useMap(mapa);if(!ERAS.includes(era))era=MP.era;
+  const s={np,modo,map:MID,era,...(R.half&&{half:1,mom:0}),...(R.nowall&&{nowall:1}),...(R.cardwin&&modo==='total'&&{cardwin:1}),dice:dados?seed():0,pob:[0,1,2,3,4,5].sort(()=>Math.random()-.5).slice(0,np),sp:Array(np).fill(0),goal:modo==='total'?99:goalOf(modo,np),days:MAXD[modo],out:Array(np).fill(0),done:Array(np).fill(0),life:Array(np).fill(LIVES),day:1,own:Array(NT).fill(-1),n:T.map(()=>1+rnd(2)),dig:Array(NT).fill(0),gen:[],caps:Array(np).fill(0)};
   const st=[...STARTS].sort(()=>Math.random()-.5),used=[];
   for(const t of st){if(used.length==np)break;if(used.every(u=>!ADJ[u].includes(t)))used.push(t)}
   for(const t of st)if(used.length<np&&!used.includes(t))used.push(t);
@@ -164,7 +166,7 @@ function resolve(s,orders){
     if(o.k=='ray'){if(s.own[o.t]===p){ev.lost.push(p);return}ev.ray.push({p,t:o.t});return}
     if(s.own[o.t]!==p){ev.lost.push(p);return}
     if(o.k=='re'){const a=reinf(s,p);ev.re.push({p,t:o.t,a})}
-    else if(o.k=='dig')ev.dig.push({p,t:o.t});
+    else if(o.k=='dig'){if(s.nowall){ev.lost.push(p);return}ev.dig.push({p,t:o.t})}
     else{const a=o.fly?s.n[o.t]-1:amount(s.n[o.t],o.all),l=o.fly?landing(s.n[o.t]):a;if(l<1){ev.lost.push(p);return}ev.mv.push({p,a:o.t,b:o.to,n:l,nA:l,n0:a,fly:!!o.fly,gen:!o.fly&&!!o.all&&s.gen[p]===o.t})}});
   ev.re.forEach(e=>s.n[e.t]+=e.a);ev.dig.forEach(e=>s.dig[e.t]=1);
   ev.raid.forEach(e=>{e.a=Math.max(0,Math.min(e.a,s.n[e.t]-1));s.n[e.t]-=e.a});
@@ -205,8 +207,8 @@ function gift(s,p,v){const L=[s.gen[p],...NTs(s,p).filter(t=>t!==s.gen[p]&&ADJ[t
 /* Fin del día: ¿hay ganador? */
 function night(s){s.dig.fill(0);s.sp.fill(0);const R=rank(s),tot=s.modo==='total';
   if(tot)for(let p=0;p<s.np;p++)if(!s.out[p]&&!count(s,p)&&s.life[p]<=0)s.out[p]=s.day;
-  const alive=R.filter(r=>r.c>0),w=R.find(r=>r.c>=s.goal||!tot&&objHas(s,r.p)>=OBJN);
-  const y=tot&&R[0].c>=goalOf('total')&&R[0].c>(R[1]?.c||0);s.win=w?{p:w.p,why:!tot&&objHas(s,w.p)>=OBJN?'card':'goal'}:tot&&alive.length===1?{p:alive[0].p,why:'last'}:y?{p:R[0].p,why:'yield'}:s.day>=s.days?{p:R[0].p,why:'days'}:null;return!!s.win}
+  const alive=R.filter(r=>r.c>0),card=r=>(!tot||s.cardwin)&&objHas(s,r.p)>=OBJN,w=R.find(r=>r.c>=s.goal||card(r));
+  const y=tot&&R[0].c>=goalOf('total')&&R[0].c>(R[1]?.c||0);s.win=w?{p:w.p,why:card(w)?'card':'goal'}:tot&&alive.length===1?{p:alive[0].p,why:'last'}:y?{p:R[0].p,why:'yield'}:s.day>=s.days?{p:R[0].p,why:'days'}:null;return!!s.win}
 /* Al amanecer: vuelven los generales caídos, y quien se quedó sin tierras (pero con vidas) se rebela en otro sitio */
 function dawn(s){const out=[];out.bonus=[];out.cards=[];out.guard=[];for(let p=0;p<s.np;p++){if(s.out[p])continue;let my=NTs(s,p);
   if(!my.length){let c=[];for(let t=0;t<NT;t++)if(s.own[t]<0)c.push(t);
@@ -222,17 +224,21 @@ function value(s,p,late){let v=0;const GOAL=s.goal,tot=s.modo==='total';let al=0
   for(let q=0;q<s.np;q++){const c=count(s,q);if(q===p)v+=c*1.05+(c>=GOAL?40:0);else v-=c*.16+(c>=GOAL?25:0)+Math.max(0,c-GOAL+4)*1.1+(tot&&c?1.5+(c<3?0:.6)+army(s,q)*ea:0)}
   REG.forEach((r,i)=>{const w=regWin(s,i),f=w.c[p]/r.t.length;v+=r.v*(f===1?1.1:.3*f*f);if(w.full&&w.p!==p)v-=r.v*.4});
   v+=s.caps[p]*(tot?3:1.2);if(tot){v-=(LIVES-s.life[p])*4;if(s.out[p])v-=60}
-  const h=objHas(s,p);v+=tot?(s.done[p]?0:[0,.3,.7,1.2,2,3,6][h]):[0,.7,1.6,2.8,4.4,6,34][h];
+  const h=objHas(s,p);v+=tot&&!s.cardwin?(s.done[p]?0:[0,.3,.7,1.2,2,3,6][h]):[0,.7,1.6,2.8,4.4,6,34][h];
   for(let t=0;t<NT;t++)if(s.own[t]===p){v+=.17*s.n[t];let m=0;for(const u of ADJ[t])if(s.own[u]>=0&&s.own[u]!==p)m=Math.max(m,s.n[u]-1+(s.gen[s.own[u]]===u?GEN:0));
     const d=s.n[t]+(s.dig[t]?DIG:0)+(s.gen[p]===t?GEN:0);if(m>=d)v-=(.4+Math.min(.5,(m-d)*.08)+(s.gen[p]===t?(tot?3:1.3):0))*(1-late*.12);
     let far=true;for(const u of ADJ[t])if(s.own[u]!==p)far=false;if(far)v-=Math.min(2,.16*(s.n[t]-1))}
   return v}
-function options(s,p){const o=[];for(const t of NTs(s,p)){o.push({k:'re',t},{k:'dig',t});if(s.n[t]>1)for(const u of ADJ[t]){o.push({k:'mv',t,to:u,all:true});if(s.n[t]>2)o.push({k:'mv',t,to:u,all:false})}
+function options(s,p){const o=[];for(const t of NTs(s,p)){o.push({k:'re',t});if(!s.nowall)o.push({k:'dig',t});if(s.n[t]>1)for(const u of ADJ[t]){o.push({k:'mv',t,to:u,all:true});if(s.n[t]>2)o.push({k:'mv',t,to:u,all:false})}
   const l=s.era==='moderna'&&!s.sp[p]?landing(s.n[t]):0;if(l>1)for(let u=0;u<NT;u++)if(s.own[u]!==p&&!ADJ[t].includes(u)&&l>s.n[u]+(s.own[u]>=0&&s.gen[s.own[u]]===u?GEN:0))o.push({k:'mv',t,to:u,fly:true})}
   if(s.era==='futura'&&!s.sp[p])for(let u=0;u<NT;u++)if(s.own[u]!==p&&s.n[u]>3)o.push({k:'ray',t:u});return o}
 function botPlan(s0,p,noise=.5){const s=clone(s0),out=[];s.dice=0;for(let i=0;i<4;i++){let best=null,bv=-1e9;
   for(const o of options(s,p)){const c=clone(s),od=[];od[p]=o;for(let q=0;q<s.np;q++)if(!od[q])od[q]=null;resolve(c,od);const v=value(c,p,i)+Math.random()*noise;if(v>bv){bv=v;best=o}}
   out.push(best);if(best){const od=Array(s.np).fill(null);od[p]=best;resolve(s,od)}}return out}
+
+/* O plan dun bot para a quenda que toca: o día enteiro ou, con metades, só os dous momentos desa metade */
+const span=s=>s.half?[s.mom|0,(s.mom|0)+2]:[0,4];
+function planOf(s,p){const b=botPlan(s,p);if(!s.half)return b;const o=[null,null,null,null],a=s.mom|0;o[a]=b[0];o[a+1]=b[1];return o}
 
 </script>
 <script>
@@ -299,6 +305,10 @@ p0:'Ti|Tú|Tu|Zu',c0:'Vermello|Rojo|Vermell|Gorria',p1:'Azul|Azul|Blau|Urdina',p
 m0:'Alba|Alba|Alba|Egunsentia',m1:'Mediodía|Mediodía|Migdia|Eguerdia',m2:'Tarde|Tarde|Tarda|Arratsaldea',m3:'Noite|Noche|Nit|Gaua',
 day:'Día|Día|Dia|Eguna',pick:'{m}: toca un territorio teu|{m}: toca un territorio tuyo|{m}: toca un territori teu|{m}: ukitu zure lurralde bat',
 full:'Catro ordes listas|Cuatro órdenes listas|Quatre ordres a punt|Lau aginduak prest',
+rp:'Regras a proba|Reglas a prueba|Regles a prova|Arauak probatzen',rmit:'Día en 2 partes|Día en 2 partes|Dia en 2 parts|Eguna 2 zatitan',rnm:'Sen muralla|Sin muralla|Sense muralla|Harresirik ez',rcg:'Carta gaña|Carta gana|Carta guanya|Kartak irabazi',
+l10:'O día vai en <b>dúas partes</b>: dás 2 ordes, ves que pasa e dás outras 2.|El día va en <b>dos partes</b>: das 2 órdenes, ves qué pasa y das otras 2.|El dia va en <b>dues parts</b>: dones 2 ordres, veus què passa i en dones 2 més.|Eguna <b>bi zatitan</b> doa: 2 agindu eman, ikusi zer gertatzen den eta beste 2 eman.',
+h3c:'Tamén gaña quen acabe un día cos <b>6 territorios da súa carta</b>.|También gana quien acabe un día con los <b>6 territorios de su carta</b>.|També guanya qui acabi un dia amb els <b>6 territoris de la seva carta</b>.|<b>Bere kartako 6 lurraldeekin</b> eguna amaitzen duenak ere irabazten du.',
+mid:'Mediodía: novas ordes|Mediodía: nuevas órdenes|Migdia: noves ordres|Eguerdia: agindu berriak',go2:'Adiante!|¡Adelante!|Endavant!|Aurrera!',
 go:'Que amañeza!|¡Que amanezca!|Que es faci de dia!|Egun on!',re:'Reclutar +{n}|Reclutar +{n}|Reclutar +{n}|Bildu +{n}',re2:'para sempre|para siempre|per sempre|betiko',dig:'Trincheira|Trinchera|Trinxera|Lubakia',dig2:'+4 só hoxe|+4 solo hoy|+4 només avui|+4 gaur',
 sel:'{t} ({n}). Toca un veciño ou:|{t} ({n}). Toca un vecino o:|{t} ({n}). Toca un veí o:|{t} ({n}). Ukitu auzo bat edo:',
 att:'Atacar {b}|Atacar {b}|Atacar {b}|Eraso: {b}',mov:'Mover a {b}|Mover a {b}|Moure a {b}|Mugitu: {b}',half:'Enviar {n}|Enviar {n}|Enviar {n}|Bidali {n}',all:'Enviar {n}|Enviar {n}|Enviar {n}|Bidali {n}',
@@ -442,7 +452,7 @@ function setMap(id){useMap(id);if(MID===drawn)return;drawn=MID;const M=MP;W=M.W;
     for(const q of P){if(q===m)continue;let bd=1e9,z;for(const j of edge(q))for(const E of done)for(const k of E){const d=(j%W-k%W)**2+((j/W|0)-(k/W|0))**2;if(d<bd){bd=d;z=[j,k]}}const L=Math.sqrt(bd);if(L<70)for(let k=0;k<=L;k++){const X=Math.round(z[0]%W+(z[1]%W-z[0]%W)*k/L),y=Math.round((z[0]/W|0)+((z[1]/W|0)-(z[0]/W|0))*k/L);if(g(X,y)===-1)x2.fillRect(X,y,1,2)}done.push(edge(q))}});
   WV=[];let s=7;const r=()=>(s=(s*1103515245+12345)&0x7fffffff)/0x7fffffff;for(let q=0;q<900&&WV.length<70;q++){const x=Math.floor(r()*W),y=Math.floor(r()*H);let ok=true;for(let j=-14;j<15&&ok;j+=4)for(let i=-14;i<22;i+=4)if(g(x+i,y+j)!==-1||x+i<0||x+i>=W){ok=false;break}if(ok)WV.push([x,y,r()*6])}
   if(VW>1){goal.z=fitZ();clampC(goal);Object.assign(cam,goal)}}
-const NG=(np,modo,ini,map,era)=>{setMap(map||'mundo');return newGame(np,modo,ini,MID,era,cfg.sorte=='dados')};
+const NG=(np,modo,ini,map,era)=>{setMap(map||'mundo');return newGame(np,modo,ini,MID,era,cfg.sorte=='dados',{half:cfg.mit,nowall:cfg.nm,cardwin:cfg.cg})};
 /* miniatura de un mapa para elegirlo */
 const TMB={};function thumb(id){if(TMB[id])return TMB[id];const M=MAPS[id],q=4,w=Math.ceil(M.W/q),h=Math.ceil(M.H/q),[c,x]=mk(w,h),A=new Int8Array(M.W*M.H);unpack(M,(i,n,v)=>A.fill(v,i,i+n));const Z=THEME[id],R=[];M.reg.forEach((r,i)=>r.t.split(' ').forEach(k=>R[M.ids.indexOf(k)]=i));const K=['#d9553f','#4a8fd9','#8fc64c','#a568d2','#ef9a34','#e8cf5a','#e58fb0','#7ad0c8','#b09a7a'].map(hex),E=[Z.z,Z.al].map(hex);
   const im=x.createImageData(w,h);for(let y=0;y<h;y++)for(let X=0;X<w;X++){const v=A[y*q*M.W+X*q],o=(y*w+X)*4,n=v>=0?(A[y*q*M.W+(X+1)*q]!==v||A[Math.min(h-1,y+1)*q*M.W+X*q]!==v):0,f=v>=0?K[R[v]]:E[-v-1];for(let j=0;j<3;j++)im.data[o+j]=f[j]*(n?.62:1);im.data[o+3]=v==-1?0:255}x.putImageData(im,0,0);return TMB[id]=c.toDataURL()}
@@ -618,7 +628,7 @@ $('zoom').onclick=e=>{const b=e.target.closest('button');if(!b)return;const k=b.
 /* ===== PLANIFICAR ===== */
 function proj(k){const c=clone(s);c.dice=0;for(let i=0;i<k;i++)if(plan[i]){const o=Array(s.np).fill(null);o[ME]=plan[i];resolve(c,o)}return c}
 const bad=i=>{const o=plan[i];if(!o)return false;const c=proj(i);return o.k=='raid'?c.own[o.t]<0:o.k=='ray'?c.own[o.t]===ME||c.sp[ME]:c.own[o.t]!==ME||(o.k=='mv'&&((o.fly?landing(c.n[o.t]):amount(c.n[o.t],o.all))<1||o.fly&&c.sp[ME]))};
-function setOrder(o){if(o.k=='raid')plan=plan.map(x=>null);plan[slot]=o;off();sfx.set();const e=plan.findIndex((x,i)=>!x&&i>slot),f=e<0?plan.indexOf(null):e;slot=f<0?slot:f;save();ui()}
+function setOrder(o){if(o.k=='raid')plan=plan.map(x=>null);plan[slot]=o;off();sfx.set();const e=plan.findIndex((x,i)=>!x&&i>slot&&!OUTR(i)),f=e<0?plan.findIndex((x,i)=>!x&&!OUTR(i)):e;slot=f<0?slot:f;save();ui()}
 function tap(e){if(mode!='plan')return;const[x,y]=cell(e.clientX,e.clientY),px=(i,k)=>Math.hypot(CEN[i][0]-x,CEN[i][1]+k-y)*cam.z;let h=g(Math.floor(x),Math.floor(y));hiReg=-1;
   // primero la ficha que esté bajo el dedo; luego la tierra; y si es mar, lo más cercano
   let b=-1,bd=24;for(let i=0;i<NT;i++){const d=px(i,0);if(d<bd){bd=d;b=i}}let i=b;if(i<0)i=h;if(i<0){let best=22;for(let j=-24;j<=24;j+=2)for(let k=-24;k<=24;k+=2){const v=g(Math.floor(x+k/cam.z),Math.floor(y+j/cam.z)),d=Math.hypot(j,k);if(v>=0&&d<best){best=d;i=v}}}
@@ -644,6 +654,7 @@ function regs(){const nb=mode=='plan'&&sel>=0&&!fly&&!s.out[ME];$('reg').classLi
 $('reg').onclick=e=>{const b=e.target.closest('button');if(b&&b.dataset.n){choose(+b.dataset.n)}else if(b){hiReg=hiReg===+b.dataset.r?-1:+b.dataset.r;sfx.tap();if(hiReg>=0)lookT(REG[hiReg].t,1.6)}};
 const label=o=>o.k=='ray'?'» '+tn(o.t):o.k=='raid'?'✕ '+tn(o.t):o.fly?'» '+tn(o.to):o.k=='re'?'+ '+tn(o.t):o.k=='dig'?'▲ '+tn(o.t):'→ '+tn(o.to);
 let cur=-1;
+const OUTR=i=>{const[a,z]=span(s);return i<a||i>=z};
 /* Dados: los puntos de cada cara, en una rejilla de 3×3 */
 const PIP=[,[4],[2,6],[2,4,6],[0,2,6,8],[0,2,4,6,8],[0,2,3,5,6,8]];
 const dieSvg=(n,c='#fff6e0')=>`<svg class="die" viewBox="0 0 11 11" width="22" height="22" shape-rendering="crispEdges"><path fill="#1a1526" d="M1 0h9v1h1v9h-1v1H1v-1H0V1h1z"/><path fill="${c}" d="M1 1h9v9H1z"/>${PIP[n].map(i=>`<path fill="#1a1526" d="M${2+i%3*3-(i%3==2?1:0)+(i%3==1?0:0)} ${2+(i/3|0)*3-(i>5?1:0)}h2v2h-2z"/>`).join('')}</svg>`;
@@ -655,9 +666,9 @@ function sums(){const S=$('sum');S.hidden=true;if(mode!='plan'||sel<0||tgt<0||fl
     h+=`<span>${dot(ME)}${t('ssend',{n})}</span><span>${eq(n,ag,0)}</span>`+(luck?(v=>`<span class="${v>=50?'g':'p'}">${t('odd',{n:v})}</span>`)(Math.round(odds(A,D)*100)):A>D?`<span class="g">${t('ex3',{n:Math.min(n,Math.max(1,A-D))})}${dg?' <em>+3</em>':''}</span>`:`<span class="p">${t(A==D?'ftie':'flose').split(':')[0]}</span>`);if(A>D&&dg)k3=1}
   S.innerHTML=h+`<span class="f">${luck?dieSvg(5)+' '+t('odt')+' · ':''}${luck?'':t('stip')}${k3?`${luck?'':' · '}<em>${t('scap')}</em>`:''}</span>`;S.className=NET?'clk':'';S.hidden=false}
 function ui(){head();sums();$('zoom').hidden=mode!='plan'&&mode!='night'&&mode!='wait';regs();$('zoom').querySelector('[data-z=net]').classList.toggle('on',links);['net','all'].forEach((k,i)=>$('zoom').querySelector(`[data-z=${k}]`).ariaLabel=t(i?'home':'links'));
-  $('slots').innerHTML=plan.map((o,i)=>`<button data-i="${i}" style="--b:${MB[i]}" class="${(mode=='plan'?slot:cur)===i?'on':''}" aria-label="${t('m'+i)}">${mi(i)}<span>${o?(mode=='plan'&&bad(i)?'! ':'')+label(o):t('m'+i)}</span></button>`).join('');
-  const A=$('act');if(mode=='plan'){const c=proj(slot),full=plan.every(Boolean);
-    const go=`<button class="go" data-a="go">${t(NET?'send':'go')}</button>`;
+  $('slots').innerHTML=plan.map((o,i)=>`<button data-i="${i}" style="--b:${MB[i]}" class="${(mode=='plan'?slot:cur)===i?'on':''}" aria-label="${t('m'+i)}" ${OUTR(i)?'disabled':''}>${mi(i)}<span>${o?(mode=='plan'&&bad(i)?'! ':'')+label(o):t('m'+i)}</span></button>`).join('');
+  const A=$('act');if(mode=='plan'){const c=proj(slot),full=plan.every((x,i)=>x||OUTR(i));
+    const go=`<button class="go" data-a="go">${t(NET?'send':s.half?'go2':'go')}</button>`;
     const pir=s.out[ME];if(sel>=0&&!pir&&c.own[sel]!==ME)off();
     const X=`<button class="x" data-a="no" aria-label="×">✕</button>`,b=(a,x,y,o='')=>`<button data-a="${a}" ${o}>${x}<small>${y}</small></button>`,TD=tgt>=0?c.n[tgt]+(c.own[tgt]>=0&&c.gen[c.own[tgt]]===tgt?GEN:0)+(c.dig[tgt]?DIG:0):0;
     // qué pasaría si nadie más se moviese
@@ -667,7 +678,7 @@ function ui(){head();sums();$('zoom').hidden=mode!='plan'&&mode!='night'&&mode!=
     else if(tgt>=0){const mine=c.own[tgt]===ME,n=c.n[sel],gn=c.gen[ME]===sel;
       A.innerHTML=`<p>${tn(sel)}: ${t(mine?'mov':'att',{b:tn(tgt)})}${fly?'':gn?' · ★ '+t('gy'):''}</p><div class="r">${X}${fly?b('fly',t('flyb',{a:n-1,b:landing(n)}),fore({fly:true})):(n>2?b('half',t('half',{n:amount(n,0)}),fore({all:false})):'')+b('all',t('all',{n:amount(n,1)})+(gn?' ★':''),fore({all:true}))}${mine&&!fly?b('use',t('use',{t:tn(tgt)}),'↺'):''}</div>`}
     else if(sel>=0&&fly)A.innerHTML=`<p>${t('flyp')}</p><div class="r">${X}</div>`;
-    else if(sel>=0)A.innerHTML=`<p>${c.n[sel]>1?t('sel',{t:tn(sel),n:c.n[sel]}):t('few',{t:tn(sel)})}</p><div class="r">${X}${(k=>b('re',t('re',{n:k}),t(k?'re2':'fullt'),k?'':'disabled'))(Math.min(reinf(c,ME),CAP-c.n[sel]))}${b('dig',digT(),t('dig2'),c.dig[sel]?'disabled':'')}${s.era=='moderna'?b('globo',t('fly'),t('fly2'),landing(c.n[sel])<1||c.sp[ME]?'disabled':''):s.era=='futura'?b('rayo',t('ray'),t('ray2'),c.sp[ME]?'disabled':''):''}</div>`;
+    else if(sel>=0)A.innerHTML=`<p>${c.n[sel]>1?t('sel',{t:tn(sel),n:c.n[sel]}):t('few',{t:tn(sel)})}</p><div class="r">${X}${(k=>b('re',t('re',{n:k}),t(k?'re2':'fullt'),k?'':'disabled'))(Math.min(reinf(c,ME),CAP-c.n[sel]))}${s.nowall?'':b('dig',digT(),t('dig2'),c.dig[sel]?'disabled':'')}${s.era=='moderna'?b('globo',t('fly'),t('fly2'),landing(c.n[sel])<1||c.sp[ME]?'disabled':''):s.era=='futura'?b('rayo',t('ray'),t('ray2'),c.sp[ME]?'disabled':''):''}</div>`;
     else if(plan[slot]&&!full||plan[slot])A.innerHTML=`<p>${bad(slot)?t('bad'):full?t('full'):t('m'+slot)+': '+label(plan[slot])}</p><div class="r"><button class="x" data-a="del" aria-label="×">✕</button>${go}</div>`;
     else A.innerHTML=`<p>${info>=0?dot(s.own[info])+(s.own[info]<0?t(s.n[info]?'iv':'io',{t:tn(info),n:s.n[info]}):t('ie',{t:tn(info),n:s.n[info],p:who(s.own[info])})+(s.gen[s.own[info]]===info?t('ig'):'')):pir?t('pir'):t('pick',{m:t('m'+slot)})}</p><div class="r">${go}</div>`;info=-1}
   else if(mode=='play')A.innerHTML=`<ul>${log.slice(-4).map(l=>`<li>${l}</li>`).join('')}</ul>`+`<div class="r" style="position:absolute;right:10px;bottom:10px"><button data-a="skip" style="min-height:44px;padding:0 14px">${t('skip')}</button></div>`;
@@ -683,7 +694,7 @@ $('langs').onclick=e=>{const b=e.target.closest('button');if(b){lang=b.dataset.l
 let redo=null;
 function box(h,close){redo=null;$('dlg').innerHTML=`<div><div class="box">${h}</div><button class="go" id="okb">${t('ok')}</button></div>`;$('dlg').hidden=false;$('okb').onclick=()=>{$('dlg').hidden=true;redo=null;if(close)close()}}
 function cardMap(k){const[c,x]=mk(W,H);x.fillStyle=TH.z;x.fillRect(0,0,W,H);x.drawImage(SEA0,0,0);for(let i=0;i<NT;i++){const on=OBJ[k].includes(i),b=BB[i];x.drawImage(layer(i,-1),b[0],b[1]);x.globalAlpha=on?.75:.62;x.drawImage(solid(i,on?'#ffb21f':'#2c4a5c'),b[0],b[1]);x.globalAlpha=1;if(on)x.drawImage(mask(i,'#fff3b0'),b[0],b[1])}return c.toDataURL()}
-const face=k=>`<div class="card">${PUEBLO[MID]?`<p class="you"><img alt="" src="${sprite(genS(ME),ME).toDataURL()}">${t('xcon')}: ${t('b'+pobo(ME))}</p>`:''}<h2>${on(k)}</h2><img alt="" style="--cs:${TH.z}" src="${cardMap(k)}"><ul>${OBJ[k].map(i=>`<li class="${s.own[i]===ME?'ok':''}">${s.own[i]===ME?'★':'☆'} ${tn(i)}</li>`).join('')}</ul><p>${t(s.modo=='total'?'cardt2':'cardt')}</p><p class="s">${t('cardm')}</p></div>`;
+const face=k=>`<div class="card">${PUEBLO[MID]?`<p class="you"><img alt="" src="${sprite(genS(ME),ME).toDataURL()}">${t('xcon')}: ${t('b'+pobo(ME))}</p>`:''}<h2>${on(k)}</h2><img alt="" style="--cs:${TH.z}" src="${cardMap(k)}"><ul>${OBJ[k].map(i=>`<li class="${s.own[i]===ME?'ok':''}">${s.own[i]===ME?'★':'☆'} ${tn(i)}</li>`).join('')}</ul><p>${t(s.modo=='total'&&!s.cardwin?'cardt2':'cardt')}</p><p class="s">${t('cardm')}</p></div>`;
 function showCard(btn,close){const draw=()=>{$('dlg').innerHTML=`<div>${face(s.obj[ME])}<button class="go" id="okb">${btn}</button></div>`;$('okb').onclick=()=>{$('dlg').hidden=true;redo=null;if(close)close()}};draw();$('dlg').hidden=false;redo=draw}
 // se baraja, se abre en abanico y la carta elegida se da la vuelta
 function dealCard(done){const img=sprite(genS(ME),ME).toDataURL();$('dlg').innerHTML=`<div><p class="sub" id="dt" aria-live="polite">${t('shuf')}</p><div class="deck shuf">${[0,1,2,3,4].map(i=>`<button style="--i:${i};--d:${i-2}" disabled aria-label="${t('cardn',{n:i+1})}"><img alt="" src="${img}"></button>`).join('')}</div></div>`;$('dlg').hidden=false;redo=null;
@@ -691,10 +702,11 @@ function dealCard(done){const img=sprite(genS(ME),ME).toDataURL();$('dlg').inner
   setTimeout(()=>{D.className='deck fan';$('dt').textContent=t('picka');b.forEach(c=>c.disabled=false)},1500);
   D.onclick=e=>{const c=e.target.closest('button');if(!c||c.disabled)return;sfx.set();b.forEach(x=>x.disabled=true);D.classList.add('open');c.classList.add('sel');setTimeout(()=>{sfx.take();showCard(t('war'),done)},620)}}
 const DADO=()=>mode=='title'?cfg.sorte=='dados':!!s.dice;
+const RUL=()=>mode=='title'?{half:cfg.mit,nowall:cfg.nm,cardwin:cfg.cg&&cfg.modo=='total'}:s;
 function help(close,pg){const pic=(n,q,x='')=>`<img alt="" src="${sprite(n,q).toDataURL()}" style="width:${sprite(n,q).width*2.4}px;image-rendering:pixelated;justify-self:center">`,row=(a,k)=>`<div class="lg">${a}<p>${t(k)}</p></div>`;
   const M=mode=='title'?cfg.modo:s.modo,n=mode=='title'?goalOf(M,cfg.np):M=='total'?goalOf(M):s.goal,sp=(k,q)=>`<img alt="" src="${sprite(k,q).toDataURL()}" style="height:26px">`;
   const p1=`<h2>${t('how')}</h2><p>${t(M=='total'?'h1t':'h1',{n})}</p><p>${t(DADO()?'h2d':'h2')}</p><p>${t('ex1')}</p><div class="ex"><div>${sp(solS(0),0)}<b>9</b> − ${sp(solS(1),1)}<b>5</b><span>${t('ex3',{n:4})}</span></div><div>${sp(genS(0),0)}<b>9</b><em>+2</em> − ${sp(solS(1),1)}<b>5</b><span>${t('ex3',{n:6})}</span></div></div><p>${t('ex2')}</p>`,
-    p2=(DADO()?row(dieSvg(5).replace('width="22" height="22"','width="34" height="34" style="justify-self:center"'),'l9'):'')+row(pic(solS(),0),'l1')+row(pic(genS(1),1),'l2')+row(pic(bagS(),0),'l4')+row(pic(hutS(),-1),'l3')+row(MP.det?'<svg viewBox="0 0 12 12" width="30" height="30" style="justify-self:center"><path fill="none" stroke="#e0323f" stroke-width="3" d="M1 11C1 5 11 7 11 1"/></svg>':AN.replace('11" height="15','22" height="30'),MP.det?'l8c':'l8')+(s.era=='moderna'?row(pic('avion',3),'l6'):s.era=='futura'?row(`<svg viewBox="0 0 12 16" style="width:34px;justify-self:center"><path fill="#2a90ba" d="M3 0h6v11h2v3H9v2H3v-2H1v-3h2z"/><path fill="#63dcf0" d="M4 0h4v12h2v1H8v2H4v-2H2v-1h2z"/><path fill="#fff" d="M5 0h2v14H5z"/></svg>`,'l7'):'')+`<p>${t(M=='total'?'h3t':'h3')}</p>`;
+    p2=(RUL().half?row(`<span style="justify-self:center;font-size:30px">2+2</span>`,'l10'):'')+(DADO()?row(dieSvg(5).replace('width="22" height="22"','width="34" height="34" style="justify-self:center"'),'l9'):'')+row(pic(solS(),0),'l1')+row(pic(genS(1),1),'l2')+(RUL().nowall?'':row(pic(bagS(),0),'l4'))+row(pic(hutS(),-1),'l3')+row(MP.det?'<svg viewBox="0 0 12 12" width="30" height="30" style="justify-self:center"><path fill="none" stroke="#e0323f" stroke-width="3" d="M1 11C1 5 11 7 11 1"/></svg>':AN.replace('11" height="15','22" height="30'),MP.det?'l8c':'l8')+(s.era=='moderna'?row(pic('avion',3),'l6'):s.era=='futura'?row(`<svg viewBox="0 0 12 16" style="width:34px;justify-self:center"><path fill="#2a90ba" d="M3 0h6v11h2v3H9v2H3v-2H1v-3h2z"/><path fill="#63dcf0" d="M4 0h4v12h2v1H8v2H4v-2H2v-1h2z"/><path fill="#fff" d="M5 0h2v14H5z"/></svg>`,'l7'):'')+`<p>${t(M=='total'?'h3t':'h3')}${RUL().cardwin?' '+t('h3c'):''}</p>`;
   if(pg){box(p2,close)}else{box(p1);$('okb').textContent=t('next2');$('okb').onclick=()=>help(close,1)}
   if(mode!='title'&&mode!='deal'&&mode!='play'){$('dlg').firstChild.insertAdjacentHTML('beforeend',`<button id="mn">${t('menu')}</button>`);$('mn').onclick=()=>{leave();title()}}redo=()=>help(close,pg)}
 
@@ -708,8 +720,8 @@ const who=p=>p===ME?t('p0'):NET?.e?.seats?.[p]&&!NET.e.seats[p].bot?esc(NET.e.se
 async function ban(x){$('ban').textContent=x;$('ban').classList.add('on');await wait(650);$('ban').classList.remove('on')}
 const dust=(x,y,d=.9)=>{fx.push({k:'dust',x,y,t:0,d});shake=Math.min(1,shake+.45);sfx.clash()};
 const bits=(x,y,c)=>{for(let i=0;i<10;i++)fx.push({k:'bit',x,y:y-6,vx:(Math.random()-.5)*50,vy:-20-Math.random()*30,t:0,d:.7,c})};
-async function film(plans){mode='play';off();hiReg=-1;links=false;whole();fast=1;skipping=false;log=[];
-  for(let i=0;i<4;i++){cur=i;log=[];ui();const from=[...tint];ban(t('m'+i));await tween(500,k=>tint=from.map((v,j)=>v+(TINT[i][j]-v)*k));await moment(plans.map(p=>p[i]));if(!log.length)say('calm');await wait(500)}
+async function film(plans,a=0,z=4){mode='play';off();hiReg=-1;links=false;whole();fast=1;skipping=false;log=[];
+  for(let i=a;i<z;i++){cur=i;log=[];ui();const from=[...tint];ban(t('m'+i));await tween(500,k=>tint=from.map((v,j)=>v+(TINT[i][j]-v)*k));await moment(plans.map(p=>p[i]));if(!log.length)say('calm');await wait(500)}
   plan=[null,null,null,null];cur=-1;fast=1}
 async function nightfall(auto){vis=clone(s);log=[];mode='night';nextR=null;ui();
   if(s.out[ME]===s.day&&!over1)await new Promise(r=>box(`<h2>${t('out1')}</h2><p>${t('out2')}</p>`,r));
@@ -720,10 +732,11 @@ async function sunrise(rb){vis=clone(s);tint=[255,255,255];if(!rb||!(rb.reb.leng
   (rb.guard||[]).forEach(b=>{say('guard',{p:who(b.p),q:b.p});plus(b,'#c9ff8a')});
   rb.reb.forEach(({p,t:k})=>{say('reb',{p:who(p),t:tn(k),q:p});bits(...CEN[k],PAL[p].b)});if(rb.reb.length||rb.cards.length)sfx.take();await wait(1500)}
 async function run(){if(mode!='plan')return;if(NET)return send();
-  const plans=s.out.map((o,p)=>p===ME?[...plan]:o?[null,null,null,null]:botPlan(s,p));await film(plans);
+  const plans=s.out.map((o,p)=>p===ME?[...plan]:o?[null,null,null,null]:planOf(s,p)),[a,z]=span(s);await film(plans,a,z);
+  if(s.half&&!a){s.mom=2;ban(t('mid'));return startPlan()}if(s.half)s.mom=0;
   over1=night(s);store.set('game6',null);await nightfall();if(mode!='night')return;if(over1)return end();
   s.day++;const r=dawn(s);await sunrise({reb:[...r],bonus:r.bonus,cards:r.cards,guard:r.guard});startPlan()}
-function startPlan(){mode='plan';slot=0;off();tint=[255,255,255];vis=clone(s);save();size();home();ui()}
+function startPlan(){mode='plan';slot=span(s)[0];off();tint=[255,255,255];vis=clone(s);save();size();home();ui()}
 async function moment(orders){const before=clone(s),ev=resolve(s,orders);
   // la cámara encuadra lo que va a pasar
   const seen=[...ev.ray.map(e=>e.t),...ev.re.map(e=>e.t),...ev.dig.map(e=>e.t),...ev.raid.map(e=>e.t),...ev.mv.flatMap(m=>[m.a,m.b])];if(seen.length)ev.mv.some(m=>wrap(m.a,m.b))?whole():lookT([...new Set(seen)],1.3,58);
@@ -752,7 +765,7 @@ function end(){mode='end';const w=s.win.p,P=rank(s).sort((a,b)=>(b.p===w)-(a.p==
     $('ng').onclick=NET?async()=>{$('ng').disabled=true;await api({accion:'outra',id:NET.id,tok:NET.tok});poll(1)}:begin;$('mn').onclick=()=>{leave();title()}};show()}
 function dlg(h,again){$('dlg').innerHTML=`<div>${h}</div>`;$('dlg').hidden=false;redo=again||null}
 const shut=()=>{$('dlg').hidden=true;redo=null};
-let cfg={sorte:'dados',modo:'total',ini:'xuntos',np:4,tempo:120,mapa:'mundo',era:'antiga',...store.get('cfg')};const setC=(k,v)=>{cfg[k]=v;store.set('cfg',cfg)};
+let cfg={mit:false,nm:false,cg:false,sorte:'dados',modo:'total',ini:'xuntos',np:4,tempo:120,mapa:'mundo',era:'antiga',...store.get('cfg')};const setC=(k,v)=>{cfg[k]=v;store.set('cfg',cfg)};
 const empty=()=>[null,null,null,null];
 function begin(){shut();ME=0;NET=null;s=NG(cfg.np,cfg.modo,cfg.ini,cfg.mapa,cfg.era);dawn(s);vis=clone(s);plan=empty();mode='deal';whole();ui();const go=()=>dealCard(startPlan);if(!store.get('seen4')){store.set('seen4',1);help(go)}else go()}
 function save(){if(!NET)store.set('game6',{s,plan})}
@@ -763,9 +776,9 @@ const mapS5=()=>`<button class="pickm" id="pm"><img alt="" src="${thumb(cfg.mapa
 const GRP=[['gm','mundo mundo42 glaciar panxea'],['gp','galicia espana europa eeuu africa mare'],['gf','hiboria sono gulliver odisea oz inferno'],['gr','corpo marte']];
 function gallery(done){dlg(`<h2 class="mh">${t('maps')}</h2><div class="maps">${GRP.map(([g,l])=>`<p class="lb gh">${t(g)}</p>`+l.split(' ').map(k=>`<button data-m="${k}" class="${cfg.mapa==k?'on':''}"><img alt="" src="${thumb(k)}">${t(k)}</button>`).join('')).join('')}<button data-m="?"><svg viewBox="0 0 9 9" fill="#f3e3b8"><path fill-rule="evenodd" d="M1 0h7v1h1v7H8v1H1V8H0V1h1zM2 2v1h1V2zm4 0v1h1V2zM4 4v1h1V4zM2 6v1h1V6zm4 0v1h1V6z"/></svg>${t('azar')}</button></div>`,()=>gallery(done));
   $('dlg').querySelectorAll('[data-m]').forEach(b=>b.onclick=()=>{let k=b.dataset.m;if(k=='?'){const l=Object.keys(MAPS).filter(k=>k!==cfg.mapa);k=l[Math.floor(Math.random()*l.length)]}setC('mapa',k);setC('era',MAPS[k].era);sfx.set();back();done()})}
-const opts=net=>mapS5()+(!WORLD(cfg.mapa)?'':seg('era',ERAS.map((k,i)=>[k,t('e'+i),t('ed'+i)])))+seg('modo',[['total',t('mt'),t('mt2')],['rapida',t('mr'),t('mr2')]])+seg('ini',[['xuntos',t('ix'),t('ix2')],['repartido',t('ir'),t('ir2')]])+seg('sorte',[['dados',t('sd'),t('sd2')],['contas',t('sc'),t('sc2')]])+`<p class="lb">${t(net?'npo':'nps')}</p>`+seg('np',[2,3,4,5,6].map(n=>[n,n]))+(net?`<p class="lb">${t('tm')}</p>`+seg('tempo',[60,120,86400].map(n=>[n,t('t'+n)])):'');
+const opts=net=>mapS5()+(!WORLD(cfg.mapa)?'':seg('era',ERAS.map((k,i)=>[k,t('e'+i),t('ed'+i)])))+seg('modo',[['total',t('mt'),t('mt2')],['rapida',t('mr'),t('mr2')]])+seg('ini',[['xuntos',t('ix'),t('ix2')],['repartido',t('ir'),t('ir2')]])+seg('sorte',[['dados',t('sd'),t('sd2')],['contas',t('sc'),t('sc2')]])+`<p class="lb">${t('rp')}</p><div class="seg tg">${[['mit','rmit'],['nm','rnm'],['cg','rcg']].map(([k,l])=>`<button data-g="${k}" class="${cfg[k]?'on':''}" aria-pressed="${!!cfg[k]}" ${k=='cg'&&cfg.modo!='total'?'disabled':''}>${t(l)}</button>`).join('')}</div>`+`<p class="lb">${t(net?'npo':'nps')}</p>`+seg('np',[2,3,4,5,6].map(n=>[n,n]))+(net?`<p class="lb">${t('tm')}</p>`+seg('tempo',[60,120,86400].map(n=>[n,t('t'+n)])):'');
 const back=()=>{if(mode!='title')return;s=NG(6,'total','xuntos',cfg.mapa,cfg.era);dawn(s);vis=clone(s);ui()};
-const wire=again=>{$('pm').onclick=()=>{sfx.tap();gallery(again)};if(!WORLD(cfg.mapa)&&cfg.era!==MAPS[cfg.mapa].era)setC('era',MAPS[cfg.mapa].era);$('dlg').querySelectorAll('[data-c]').forEach(b=>b.onclick=()=>{const k=b.dataset.c;setC(k,k=='np'||k=='tempo'?+b.dataset.v:b.dataset.v);if(k=='era'){back()}sfx.tap();again()})};
+const wire=again=>{$('pm').onclick=()=>{sfx.tap();gallery(again)};if(!WORLD(cfg.mapa)&&cfg.era!==MAPS[cfg.mapa].era)setC('era',MAPS[cfg.mapa].era);$('dlg').querySelectorAll('[data-c]').forEach(b=>b.onclick=()=>{const k=b.dataset.c;setC(k,k=='np'||k=='tempo'?+b.dataset.v:b.dataset.v);if(k=='era'){back()}sfx.tap();again()});$('dlg').querySelectorAll('[data-g]').forEach(b=>b.onclick=()=>{setC(b.dataset.g,!cfg[b.dataset.g]);sfx.tap();again()})};
 function solo(){dlg(`<h2 class="mh">${t('solo')}</h2>${opts(false)}<button class="go" id="ng">${t('start')}</button><button id="bk">${t('bk')}</button>`,solo);wire(solo);$('ng').onclick=begin;$('bk').onclick=title}
 function title(){leave();mode='title';ME=0;const q=store.get('game6');s=NG(6,'total','xuntos',cfg.mapa,cfg.era);dawn(s);vis=clone(s);plan=empty();tint=[255,255,255];march=[];off();whole();ui();
   const show=()=>{dlg(`<h1 class="logo">Achanta</h1><p class="sub">${t('sub')}</p>${q?`<button class="go" id="ct">${t('cont')}</button>`:''}<button class="${q?'':'go'}" id="ng">${t('solo')}</button><button id="on">${t('onl')}</button><button id="hw">${t('how')}</button><button id="tl" style="justify-self:center;background:none;box-shadow:none;color:var(--sand);display:flex;gap:10px;align-items:center" class="fl">${fl(lang)} ${LN[lang]}</button><p class="by">by ancho</p>`,show);
@@ -803,29 +816,29 @@ const left=()=>NET?.limite?Math.round((NET.limite-Date.now()-NET.off)/1000):null
 const waiting=()=>NET.e.seats.map((x,p)=>[x,p]).filter(([x,p])=>!x.bot&&!x.auto&&!s.out[p]&&p!==ME&&!NET.e.enviadas.includes(p)).map(([x])=>esc(x.nome)).join(', ')||'…';
 async function news(){const N=NET,e=N.e;if(N.busy)return;
   if(e.fase=='sala'){N.key='';return lobby()}
-  const key=e.partida+(e.fase=='fin'?':fin':':'+e.s.day);
+  const key=e.partida+(e.fase=='fin'?':fin':':'+e.s.day+(e.s.mom?'b':''));
   if(key===N.key){if(mode=='plan'||mode=='wait')ui();return}
   N.busy=true;let me;do{me=await api({accion:'eu',id:N.id,tok:N.tok});if(NET!==N)return;if(me.erro=='permiso'){keep(N.id);leave();return title()}if(me.erro)await new Promise(r=>setTimeout(r,1500))}while(me.erro&&NET===N);
-  if(NET!==N)return;ME=me.asento;setMap(e.cfg.mapa);const mine=x=>({...x,obj:e.obj||e.seats.map((_,p)=>p===ME?me.carta:null)}),seen=rooms()[N.id]?.seen,id=e.partida+':'+(e.last?.dia??0);
+  if(NET!==N)return;ME=me.asento;setMap(e.cfg.mapa);const mine=x=>({...x,obj:e.obj||e.seats.map((_,p)=>p===ME?me.carta:null)}),seen=rooms()[N.id]?.seen,id=e.partida+':'+(e.last?.dia??0)+(e.last?.mom?'b':'');
   shut();fast=1;
   if(!e.last&&seen!==id){s=mine(e.s);vis=clone(s);plan=empty();mode='deal';whole();ui();await new Promise(r=>dealCard(r))}
   else if(e.last&&(seen!==id||e.fase=='fin')){s=mine(clone(e.last.s));vis=clone(s);plan=e.last.plans[ME]||empty();tint=[255,255,255];
-    if(seen!==id){await film(e.last.plans);if(NET!==N)return;s.dig.fill(0);over1=e.fase=='fin';await nightfall(4500);if(NET!==N)return}
-    s=mine(e.s);if(e.fase!='fin'){await sunrise(e.last.rb);if(NET!==N)return}else vis=clone(s)}
+    if(seen!==id){await film(e.last.plans,...span(s));if(NET!==N)return;if(!e.last.mid){s.dig.fill(0);over1=e.fase=='fin';await nightfall(4500);if(NET!==N)return}}
+    s=mine(e.s);if(e.fase!='fin'&&!e.last.mid){await sunrise(e.last.rb);if(NET!==N)return}else vis=clone(s)}
   if(NET!==N)return;keep(N.id,{seen:id});N.key=key;N.busy=false;
   if(e.fase=='fin'){end()}else{s=mine(e.s);startPlan();if(me.plan){plan=me.plan;mode='wait';ui()}}
   if(N.e!==e)news()}
-async function send(){const N=NET,dia=s.day;mode='wait';off();ui();const x=await api({accion:'enviar',id:N.id,tok:N.tok,dia,plan});if(NET!==N)return;if(x.erro&&x.erro!='tarde'&&mode=='wait'&&s.day===dia){mode='plan';ui();$('act').querySelector('p').textContent=errT(x.erro)}poll(1)}
+async function send(){const N=NET,dia=s.day;mode='wait';off();ui();const x=await api({accion:'enviar',id:N.id,tok:N.tok,dia,mom:s.mom|0,plan});if(NET!==N)return;if(x.erro&&x.erro!='tarde'&&mode=='wait'&&s.day===dia){mode='plan';ui();$('act').querySelector('p').textContent=errT(x.erro)}poll(1)}
 function lobby(){const e=NET.e;mode='title';if(!s||s.np!==e.cfg.np||s.map!==(e.cfg.mapa||'mundo')||s.era!==e.cfg.era){s=NG(e.cfg.np,e.cfg.modo,'xuntos',e.cfg.mapa,e.cfg.era);vis=clone(s);ui()}head();
   const free=e.cfg.np-e.seats.length,host=ME===0,url=location.origin+location.pathname+'#'+NET.id;
-  dlg(`<div class="box ctr"><p>${t('sala')}</p><p class="code">${NET.id}</p><p>${t(MID)} · ${WORLD(MID)?t('e'+ERAS.indexOf(s.era))+' · ':''}${t(e.cfg.modo=='total'?'mt':'mr')} · ${e.cfg.sorte=='dados'?t('sd')+' · ':''}${t('t'+e.cfg.tempo)}</p></div><div class="box seats">${e.seats.map((x,p)=>`<span>${dot(p)} ${esc(x.nome)}</span>`).join('')}${Array(free).fill(0).map((_,i)=>`<span class="fr">${dot(e.seats.length+i)} ${t('bot')}</span>`).join('')}</div><button class="${host&&e.seats.length>1?'':'go'}" id="iv">${t('inv')}</button>${host?`<button class="${e.seats.length>1?'go':''}" id="st">${t('start')}</button>`:`<p class="sub">${t('whost',{p:esc(e.seats[0].nome)})}</p>`}<button id="bk">${t(host?'menu':'lv')}</button>`,lobby);
+  dlg(`<div class="box ctr"><p>${t('sala')}</p><p class="code">${NET.id}</p><p>${t(MID)} · ${WORLD(MID)?t('e'+ERAS.indexOf(s.era))+' · ':''}${t(e.cfg.modo=='total'?'mt':'mr')} · ${e.cfg.sorte=='dados'?t('sd')+' · ':''}${[['mit','rmit'],['nm','rnm'],['cg','rcg']].filter(([k])=>e.cfg[k]&&(k!='cg'||e.cfg.modo=='total')).map(([k,l])=>t(l)+' · ').join('')}${t('t'+e.cfg.tempo)}</p></div><div class="box seats">${e.seats.map((x,p)=>`<span>${dot(p)} ${esc(x.nome)}</span>`).join('')}${Array(free).fill(0).map((_,i)=>`<span class="fr">${dot(e.seats.length+i)} ${t('bot')}</span>`).join('')}</div><button class="${host&&e.seats.length>1?'':'go'}" id="iv">${t('inv')}</button>${host?`<button class="${e.seats.length>1?'go':''}" id="st">${t('start')}</button>`:`<p class="sub">${t('whost',{p:esc(e.seats[0].nome)})}</p>`}<button id="bk">${t(host?'menu':'lv')}</button>`,lobby);
   $('iv').onclick=async()=>{const text=t('invt',{u:url});try{if(navigator.share)await navigator.share({title:'Achanta',text});else{await navigator.clipboard.writeText(text);$('iv').textContent=t('cop')}}catch(e){}};
   if(host)$('st').onclick=async()=>{$('st').disabled=true;const x=await api({accion:'comezar',id:NET.id,tok:NET.tok});if(x.erro&&$('st'))$('st').disabled=false;poll(1)};
   $('bk').onclick=()=>{if(!host){api({accion:'sair',id:NET.id,tok:NET.tok});keep(NET.id)}title()}}
 /* reloj: al acabarse el tiempo se envía lo que haya */
 setInterval(()=>{const l=left(),on=NET&&(mode=='plan'||mode=='wait')&&l!=null;$('clk').hidden=!on;if(!on)return;const m=Math.max(0,l);$('clk').textContent=m>5400?Math.round(m/3600)+' h':Math.floor(m/60)+':'+String(m%60).padStart(2,'0');$('clk').className=m<=10?'hot':'';
   if(l<=1&&mode=='plan'&&NET.auto!==s.day+NET.key){NET.auto=s.day+NET.key;send()}
-  if(l<-2-ME&&!NET.tic){const N=NET;N.tic=true;api({accion:'tic',id:N.id,tok:N.tok,dia:s.day}).then(()=>{setTimeout(()=>N.tic=false,4000);if(NET===N)poll(1)})}},500);
+  if(l<-2-ME&&!NET.tic){const N=NET;N.tic=true;api({accion:'tic',id:N.id,tok:N.tok,dia:s.day,mom:s.mom|0}).then(()=>{setTimeout(()=>N.tic=false,4000);if(NET===N)poll(1)})}},500);
 window.claude?.hot?.snapshot(()=>mode=='plan'&&!NET?{s,plan}:{});
 const boot=d=>{const c=decodeURIComponent(location.hash.slice(1)).toUpperCase();if(d&&load(d))startPlan();else if(/^[A-Z2-9]{5}$/.test(c)&&!inClaude){title();rooms()[c]?enter(c):online(c)}else title()};
 addEventListener('hashchange',()=>{const c=location.hash.slice(1).toUpperCase();if(/^[A-Z2-9]{5}$/.test(c)&&NET?.id!==c&&!inClaude)rooms()[c]?enter(c):(leave(),online(c))});

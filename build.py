@@ -12,5 +12,5 @@ js = lambda o: json.dumps(o, ensure_ascii=False, separators=(',', ':'))
 regras = {k: {c: v for c, v in m.items() if c not in ('rle', 'cen', 'W', 'H', 'det', 'eyes')} for k, m in mapas.items()}
 (R / 'supabase/functions/achanta/motor.js').write_text(
     '/* XERADO por build.py a partir de src/motor.js: non editar aqui */\nconst MAPS=' + js(regras) + ';\n' + motor
-    + '\nexport{newGame,useMap,dawn,night,resolve,seed,botPlan,clone,count,ADJ,NT,OBJ,MAPS,ERAS};\n')
+    + '\nexport{newGame,useMap,dawn,night,resolve,seed,botPlan,planOf,span,clone,count,ADJ,NT,OBJ,MAPS,ERAS};\n')
 print('feito')

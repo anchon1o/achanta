@@ -20,8 +20,9 @@ let OBJN=6;
 const objHas=(s,p)=>OBJ[s.obj[p]].filter(t=>s.own[t]===p).length;
 function deal(s){let best=null,bs=99; // reparto justo: cada quien empieza con 1 de sus 6, o lo más cerca posible
   for(let q=0;q<600&&bs;q++){s.obj=Object.keys(OBJ).sort(()=>Math.random()-.5).slice(0,s.np);const d=s.obj.reduce((a,_,p)=>a+Math.abs(objHas(s,p)-1)**2,0);if(d<bs){bs=d;best=s.obj}}s.obj=best}
-function newGame(np=4,modo='rapida',ini='xuntos',mapa='mundo',era,dados){useMap(mapa);if(!ERAS.includes(era))era=MP.era;
-  const s={np,modo,map:MID,era,dice:dados?seed():0,pob:[0,1,2,3,4,5].sort(()=>Math.random()-.5).slice(0,np),sp:Array(np).fill(0),goal:modo==='total'?99:goalOf(modo,np),days:MAXD[modo],out:Array(np).fill(0),done:Array(np).fill(0),life:Array(np).fill(LIVES),day:1,own:Array(NT).fill(-1),n:T.map(()=>1+rnd(2)),dig:Array(NT).fill(0),gen:[],caps:Array(np).fill(0)};
+/* Regras a proba (R): half = o día vai en dúas metades de 2 ordes (s.mom di cal toca: 0 ou 2); nowall = sen muralla; cardwin = en conquista total a carta completa tamén gaña */
+function newGame(np=4,modo='rapida',ini='xuntos',mapa='mundo',era,dados,R={}){useMap(mapa);if(!ERAS.includes(era))era=MP.era;
+  const s={np,modo,map:MID,era,...(R.half&&{half:1,mom:0}),...(R.nowall&&{nowall:1}),...(R.cardwin&&modo==='total'&&{cardwin:1}),dice:dados?seed():0,pob:[0,1,2,3,4,5].sort(()=>Math.random()-.5).slice(0,np),sp:Array(np).fill(0),goal:modo==='total'?99:goalOf(modo,np),days:MAXD[modo],out:Array(np).fill(0),done:Array(np).fill(0),life:Array(np).fill(LIVES),day:1,own:Array(NT).fill(-1),n:T.map(()=>1+rnd(2)),dig:Array(NT).fill(0),gen:[],caps:Array(np).fill(0)};
   const st=[...STARTS].sort(()=>Math.random()-.5),used=[];
   for(const t of st){if(used.length==np)break;if(used.every(u=>!ADJ[u].includes(t)))used.push(t)}
   for(const t of st)if(used.length<np&&!used.includes(t))used.push(t);
@@ -58,7 +59,7 @@ function resolve(s,orders){
     if(o.k=='ray'){if(s.own[o.t]===p){ev.lost.push(p);return}ev.ray.push({p,t:o.t});return}
     if(s.own[o.t]!==p){ev.lost.push(p);return}
     if(o.k=='re'){const a=reinf(s,p);ev.re.push({p,t:o.t,a})}
-    else if(o.k=='dig')ev.dig.push({p,t:o.t});
+    else if(o.k=='dig'){if(s.nowall){ev.lost.push(p);return}ev.dig.push({p,t:o.t})}
     else{const a=o.fly?s.n[o.t]-1:amount(s.n[o.t],o.all),l=o.fly?landing(s.n[o.t]):a;if(l<1){ev.lost.push(p);return}ev.mv.push({p,a:o.t,b:o.to,n:l,nA:l,n0:a,fly:!!o.fly,gen:!o.fly&&!!o.all&&s.gen[p]===o.t})}});
   ev.re.forEach(e=>s.n[e.t]+=e.a);ev.dig.forEach(e=>s.dig[e.t]=1);
   ev.raid.forEach(e=>{e.a=Math.max(0,Math.min(e.a,s.n[e.t]-1));s.n[e.t]-=e.a});
@@ -99,8 +100,8 @@ function gift(s,p,v){const L=[s.gen[p],...NTs(s,p).filter(t=>t!==s.gen[p]&&ADJ[t
 /* Fin del día: ¿hay ganador? */
 function night(s){s.dig.fill(0);s.sp.fill(0);const R=rank(s),tot=s.modo==='total';
   if(tot)for(let p=0;p<s.np;p++)if(!s.out[p]&&!count(s,p)&&s.life[p]<=0)s.out[p]=s.day;
-  const alive=R.filter(r=>r.c>0),w=R.find(r=>r.c>=s.goal||!tot&&objHas(s,r.p)>=OBJN);
-  const y=tot&&R[0].c>=goalOf('total')&&R[0].c>(R[1]?.c||0);s.win=w?{p:w.p,why:!tot&&objHas(s,w.p)>=OBJN?'card':'goal'}:tot&&alive.length===1?{p:alive[0].p,why:'last'}:y?{p:R[0].p,why:'yield'}:s.day>=s.days?{p:R[0].p,why:'days'}:null;return!!s.win}
+  const alive=R.filter(r=>r.c>0),card=r=>(!tot||s.cardwin)&&objHas(s,r.p)>=OBJN,w=R.find(r=>r.c>=s.goal||card(r));
+  const y=tot&&R[0].c>=goalOf('total')&&R[0].c>(R[1]?.c||0);s.win=w?{p:w.p,why:card(w)?'card':'goal'}:tot&&alive.length===1?{p:alive[0].p,why:'last'}:y?{p:R[0].p,why:'yield'}:s.day>=s.days?{p:R[0].p,why:'days'}:null;return!!s.win}
 /* Al amanecer: vuelven los generales caídos, y quien se quedó sin tierras (pero con vidas) se rebela en otro sitio */
 function dawn(s){const out=[];out.bonus=[];out.cards=[];out.guard=[];for(let p=0;p<s.np;p++){if(s.out[p])continue;let my=NTs(s,p);
   if(!my.length){let c=[];for(let t=0;t<NT;t++)if(s.own[t]<0)c.push(t);
@@ -116,16 +117,20 @@ function value(s,p,late){let v=0;const GOAL=s.goal,tot=s.modo==='total';let al=0
   for(let q=0;q<s.np;q++){const c=count(s,q);if(q===p)v+=c*1.05+(c>=GOAL?40:0);else v-=c*.16+(c>=GOAL?25:0)+Math.max(0,c-GOAL+4)*1.1+(tot&&c?1.5+(c<3?0:.6)+army(s,q)*ea:0)}
   REG.forEach((r,i)=>{const w=regWin(s,i),f=w.c[p]/r.t.length;v+=r.v*(f===1?1.1:.3*f*f);if(w.full&&w.p!==p)v-=r.v*.4});
   v+=s.caps[p]*(tot?3:1.2);if(tot){v-=(LIVES-s.life[p])*4;if(s.out[p])v-=60}
-  const h=objHas(s,p);v+=tot?(s.done[p]?0:[0,.3,.7,1.2,2,3,6][h]):[0,.7,1.6,2.8,4.4,6,34][h];
+  const h=objHas(s,p);v+=tot&&!s.cardwin?(s.done[p]?0:[0,.3,.7,1.2,2,3,6][h]):[0,.7,1.6,2.8,4.4,6,34][h];
   for(let t=0;t<NT;t++)if(s.own[t]===p){v+=.17*s.n[t];let m=0;for(const u of ADJ[t])if(s.own[u]>=0&&s.own[u]!==p)m=Math.max(m,s.n[u]-1+(s.gen[s.own[u]]===u?GEN:0));
     const d=s.n[t]+(s.dig[t]?DIG:0)+(s.gen[p]===t?GEN:0);if(m>=d)v-=(.4+Math.min(.5,(m-d)*.08)+(s.gen[p]===t?(tot?3:1.3):0))*(1-late*.12);
     let far=true;for(const u of ADJ[t])if(s.own[u]!==p)far=false;if(far)v-=Math.min(2,.16*(s.n[t]-1))}
   return v}
-function options(s,p){const o=[];for(const t of NTs(s,p)){o.push({k:'re',t},{k:'dig',t});if(s.n[t]>1)for(const u of ADJ[t]){o.push({k:'mv',t,to:u,all:true});if(s.n[t]>2)o.push({k:'mv',t,to:u,all:false})}
+function options(s,p){const o=[];for(const t of NTs(s,p)){o.push({k:'re',t});if(!s.nowall)o.push({k:'dig',t});if(s.n[t]>1)for(const u of ADJ[t]){o.push({k:'mv',t,to:u,all:true});if(s.n[t]>2)o.push({k:'mv',t,to:u,all:false})}
   const l=s.era==='moderna'&&!s.sp[p]?landing(s.n[t]):0;if(l>1)for(let u=0;u<NT;u++)if(s.own[u]!==p&&!ADJ[t].includes(u)&&l>s.n[u]+(s.own[u]>=0&&s.gen[s.own[u]]===u?GEN:0))o.push({k:'mv',t,to:u,fly:true})}
   if(s.era==='futura'&&!s.sp[p])for(let u=0;u<NT;u++)if(s.own[u]!==p&&s.n[u]>3)o.push({k:'ray',t:u});return o}
 function botPlan(s0,p,noise=.5){const s=clone(s0),out=[];s.dice=0;for(let i=0;i<4;i++){let best=null,bv=-1e9;
   for(const o of options(s,p)){const c=clone(s),od=[];od[p]=o;for(let q=0;q<s.np;q++)if(!od[q])od[q]=null;resolve(c,od);const v=value(c,p,i)+Math.random()*noise;if(v>bv){bv=v;best=o}}
   out.push(best);if(best){const od=Array(s.np).fill(null);od[p]=best;resolve(s,od)}}return out}
 
-export{newGame,useMap,dawn,night,resolve,seed,botPlan,clone,count,ADJ,NT,OBJ,MAPS,ERAS};
+/* O plan dun bot para a quenda que toca: o día enteiro ou, con metades, só os dous momentos desa metade */
+const span=s=>s.half?[s.mom|0,(s.mom|0)+2]:[0,4];
+function planOf(s,p){const b=botPlan(s,p);if(!s.half)return b;const o=[null,null,null,null],a=s.mom|0;o[a]=b[0];o[a+1]=b[1];return o}
+
+export{newGame,useMap,dawn,night,resolve,seed,botPlan,planOf,span,clone,count,ADJ,NT,OBJ,MAPS,ERAS};
