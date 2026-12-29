@@ -11,7 +11,10 @@ useMap('mundo');
 const GEN=2, DIG=4, CAPV=3, CARDV=8, RAID=2, RAY=5; let LIVES=3, GUARD=5, YIELD=2/3, CAP=15; // CAP: tropas que caben en un territorio
 /* Dos modos. rapida: gana quien acabe un día en la meta o cumpla su carta; 10 días como mucho.
    total: a dominar el mundo, o hasta que alguien acabe un día con goalOf('total') territorios y los demás achanten; quien pierde todo queda eliminado y sigue como pirata; la carta da CARDV tropas una vez. */
-const GOALS={rapida:[0,0,16,14,12,10,9],total:[0,0,99,99,99,99,99]}, MAXD={rapida:10,total:30};
+const GOALS={rapida:[0,0,16,14,12,10,9],total:[0,0,99,99,99,99,99]}, MAXD={rapida:10,total:30,praga:15};
+/* Modo praga (proba, en solitario): non hai rivais. O neutral con tropas é un foco de praga (nivel 1-3); cada noite medra e,
+   se un foco de nivel 3 tería que subir, hai un surto: contaxia os veciños. Con BMAX surtos pérdese; gáñase coa carta ou sen focos. */
+let BMAX=7, PRATE=[2,3,3,4,4,5];
 const rnd=n=>Math.floor(Math.random()*n), pick=a=>a[rnd(a.length)];
 // Cartas de objetivo secreto: acabar un día con estos 6 territorios también gana
 let OBJN=6;
@@ -19,8 +22,8 @@ const objHas=(s,p)=>OBJ[s.obj[p]].filter(t=>s.own[t]===p).length;
 function deal(s){let best=null,bs=99; // reparto justo: cada quien empieza con 1 de sus 6, o lo más cerca posible
   for(let q=0;q<600&&bs;q++){s.obj=Object.keys(OBJ).sort(()=>Math.random()-.5).slice(0,s.np);const d=s.obj.reduce((a,_,p)=>a+Math.abs(objHas(s,p)-1)**2,0);if(d<bs){bs=d;best=s.obj}}s.obj=best}
 /* Regras a proba (R): half = o día vai en dúas metades de 2 ordes (s.mom di cal toca: 0 ou 2); nowall = sen muralla; cardwin = en conquista total a carta completa tamén gaña */
-function newGame(np=4,modo='rapida',ini='xuntos',mapa='mundo',era,dados,R={}){useMap(mapa);if(!ERAS.includes(era))era=MP.era;
-  const s={np,modo,map:MID,era,...(R.half&&{half:1,mom:0}),...(R.nowall&&{nowall:1}),...(R.cardwin&&modo==='total'&&{cardwin:1}),dice:dados?seed():0,pob:[0,1,2,3,4,5].sort(()=>Math.random()-.5).slice(0,np),sp:Array(np).fill(0),goal:modo==='total'?99:goalOf(modo,np),days:MAXD[modo],out:Array(np).fill(0),done:Array(np).fill(0),life:Array(np).fill(LIVES),day:1,own:Array(NT).fill(-1),n:T.map(()=>1+rnd(2)),dig:Array(NT).fill(0),gen:[],caps:Array(np).fill(0)};
+function newGame(np=4,modo='rapida',ini='xuntos',mapa='mundo',era,dados,R={}){useMap(mapa);if(modo==='praga'){np=1;dados=false;ini='xuntos';R={nowall:1}}if(!ERAS.includes(era))era=MP.era;
+  const s={np,modo,map:MID,era,...(R.half&&{half:1,mom:0}),...(R.nowall&&{nowall:1}),...(R.cardwin&&modo==='total'&&{cardwin:1}),dice:dados?seed():0,pob:[0,1,2,3,4,5].sort(()=>Math.random()-.5).slice(0,np),sp:Array(np).fill(0),goal:modo==='rapida'?goalOf(modo,np):99,days:MAXD[modo],out:Array(np).fill(0),done:Array(np).fill(0),life:Array(np).fill(LIVES),day:1,own:Array(NT).fill(-1),n:T.map(()=>1+rnd(2)),dig:Array(NT).fill(0),gen:[],caps:Array(np).fill(0)};
   const st=[...STARTS].sort(()=>Math.random()-.5),used=[];
   for(const t of st){if(used.length==np)break;if(used.every(u=>!ADJ[u].includes(t)))used.push(t)}
   for(const t of st)if(used.length<np&&!used.includes(t))used.push(t);
@@ -29,12 +32,15 @@ function newGame(np=4,modo='rapida',ini='xuntos',mapa='mundo',era,dados,R={}){us
   // reparto estilo clásico: todo el mapa se sortea, los mismos territorios y tropas para cada quien
   if(ini==='repartido'){s.own.fill(-1);const d=[...Array(NT).keys()].sort(()=>Math.random()-.5),k=Math.floor(NT/np),x=[0,0,14,11,9,8,7][np];d.forEach((t,i)=>{s.own[t]=i<k*np?i%np:-1;if(i<k*np)s.n[t]=1});
     for(let p=0;p<np;p++){const my=NTs(s,p).sort(()=>Math.random()-.5);for(let i=0;i<x;i++)s.n[my[i<4?0:i%my.length]]++;s.gen[p]=my[0]}}
+  if(modo==='praga'){s.brotes=0;for(let t=0;t<NT;t++)if(s.own[t]<0)s.n[t]=0;
+    const far=[...Array(NT).keys()].filter(t=>s.own[t]<0&&!ADJ[t].some(u=>s.own[u]===0)).sort(()=>Math.random()-.5),k=Math.max(4,Math.round(NT/4.5));
+    for(let i=0;i<k&&i<far.length;i++)s.n[far[i]]=3-i%3}
   deal(s);return s}
 const clone=s=>({...s,own:[...s.own],n:[...s.n],dig:[...s.dig],gen:[...s.gen],caps:[...s.caps],out:[...s.out],done:[...s.done],sp:[...(s.sp||Array(s.np).fill(0))],life:[...s.life]});
 const NTs=(s,p)=>{const r=[];for(let t=0;t<NT;t++)if(s.own[t]===p)r.push(t);return r};
 // en el mapa grande basta la mitad: si no, la partida no se acaba nunca
 const goalOf=(modo,np)=>modo==='total'?Math.ceil(NT*(MID==='mundo42'?.57:NT>45?.42:NT>36?1/2:YIELD)):Math.round(GOALS.rapida[np]*NT/27);
-const reinf=(s,p)=>{const c=NTs(s,p).length;return s.modo==='total'?Math.max(2,Math.round(c/2)+(s.day>8?1:0)):c>=11?1:c>=8?2:3};
+const reinf=(s,p)=>{const c=NTs(s,p).length;return s.modo==='praga'?3:s.modo==='total'?Math.max(2,Math.round(c/2)+(s.day>8?1:0)):c>=11?1:c>=8?2:3};
 const amount=(n,all)=>all?n-1:Math.floor(n/2);
 const landing=n=>Math.floor((n-1)/2); // en avión embarcan todas menos una y llega la mitad
 const burn=n=>Math.min(RAY,Math.floor(n/2)); // el rayo quema la mitad, 5 como mucho
@@ -96,7 +102,18 @@ const rank=s=>[...Array(s.np).keys()].map(p=>({p,c:count(s,p),n:army(s,p)})).sor
 /* Tropas gratis: al general y, si no caben, a los suyos más flojos de la frontera */
 function gift(s,p,v){const L=[s.gen[p],...NTs(s,p).filter(t=>t!==s.gen[p]&&ADJ[t].some(u=>s.own[u]!==p)).sort((a,b)=>s.n[a]-s.n[b])];for(const t of L){const k=Math.min(v,CAP-s.n[t]);if(k>0){s.n[t]+=k;v-=k}if(v<1)return}}
 /* Fin del día: ¿hay ganador? */
-function night(s){s.dig.fill(0);s.sp.fill(0);const R=rank(s),tot=s.modo==='total';
+/* A noite da praga: novas infeccións e surtos en cadea. Devolve o que pasou, para ensinalo */
+function spread(s){const ev={up:[],out:[],hit:[],fall:[]},done=new Set();
+  const add=t=>{if(s.own[t]>=0){s.n[t]--;ev.hit.push(t);if(s.n[t]<1){s.own[t]=-1;s.n[t]=1;if(s.gen[0]===t)s.gen[0]=-2;ev.fall.push(t)}return}
+    if(s.n[t]>=3){if(done.has(t))return;done.add(t);s.brotes++;ev.out.push(t);for(const u of ADJ[t])add(u);return}s.n[t]++;ev.up.push(t)};
+  const k=PRATE[Math.min(PRATE.length-1,Math.floor((s.day-1)/2))];
+  for(let i=0;i<k;i++){const hot=[],all=[];for(let t=0;t<NT;t++){all.push(t);if(s.own[t]<0&&s.n[t]>0)hot.push(t)}add(hot.length&&Math.random()<.55?pick(hot):pick(all))}
+  return ev}
+function nightP(s){s.dig.fill(0);s.sp.fill(0);const inf=()=>s.own.some((o,t)=>o<0&&s.n[t]>0);s.pev=null;
+  if(objHas(s,0)>=OBJN)s.win={p:0,why:'card'};else if(!inf())s.win={p:0,why:'cure'};
+  else{s.pev=spread(s);if(s.brotes>=BMAX||!count(s,0))s.win={p:-1,why:'plague'};else if(s.day>=s.days)s.win={p:-1,why:'days'};else s.win=null}
+  return!!s.win}
+function night(s){if(s.modo==='praga')return nightP(s);s.dig.fill(0);s.sp.fill(0);const R=rank(s),tot=s.modo==='total';
   if(tot)for(let p=0;p<s.np;p++)if(!s.out[p]&&!count(s,p)&&s.life[p]<=0)s.out[p]=s.day;
   const alive=R.filter(r=>r.c>0),card=r=>(!tot||s.cardwin)&&objHas(s,r.p)>=OBJN,w=R.find(r=>r.c>=s.goal||card(r));
   const y=tot&&R[0].c>=goalOf('total')&&R[0].c>(R[1]?.c||0);s.win=w?{p:w.p,why:card(w)?'card':'goal'}:tot&&alive.length===1?{p:alive[0].p,why:'last'}:y?{p:R[0].p,why:'yield'}:s.day>=s.days?{p:R[0].p,why:'days'}:null;return!!s.win}
